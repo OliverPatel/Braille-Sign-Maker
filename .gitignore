@@ -1,5 +1,5 @@
 printables/
-svg/
-bin/
-obj/
+/svg/
+/bin/
+/obj/
 .3mf
