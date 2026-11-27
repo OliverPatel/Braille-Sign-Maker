@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SignDesigner")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+27b956c5b14b6517b5bafeb9167c337b9cb27eb4")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+fa5d9dad9d394c6ee9f2b0b6d0cbc4fb8512903e")]
 [assembly: System.Reflection.AssemblyProductAttribute("SignDesigner")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SignDesigner")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
