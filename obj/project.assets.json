@@ -1258,11 +1258,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Braille\\SignDesigner.csproj",
+      "projectUniqueName": "C:\\Braille-Sign-Maker\\SignDesigner.csproj",
       "projectName": "SignDesigner",
-      "projectPath": "C:\\Braille\\SignDesigner.csproj",
+      "projectPath": "C:\\Braille-Sign-Maker\\SignDesigner.csproj",
       "packagesPath": "C:\\Users\\olive\\.nuget\\packages\\",
-      "outputPath": "C:\\Braille\\obj\\",
+      "outputPath": "C:\\Braille-Sign-Maker\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\olive\\AppData\\Roaming\\NuGet\\NuGet.Config",

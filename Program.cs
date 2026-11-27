@@ -153,6 +153,8 @@ class MainWindow : Window
         ("dot_h", "Braille dot height", "0.6", 0.2),
         ("dot_sp", "Braille dot spacing", "2.4", 1.5),
         ("cell_w", "Braille cell spacing", "6.0", 4),
+        ("max_sign_len", "Max sign length", "inf", 10),
+        ("max_sign_wid", "Max sign width", "inf", 10),
     };
     const string BaseGeo = "if (len(sign_rows) > 0) rounded_plate(sw, sh, base_thick, corner_r);";
     const string DetailGeo =
@@ -175,7 +177,7 @@ if (len(sign_rows) > 0)
         public int Icon;
     }
 
-    record State(List<List<Item>> Rows, int Align, string[] Nums);
+    record State(List<List<Item>> Rows, int Align, string[] Nums, string Font, string FontStyle);
 
     static readonly Regex Marker = new(
         @"//[ \t]*multi[\s_-]*part[\s_-]+sign[\s_-]+export",
@@ -197,11 +199,19 @@ if (len(sign_rows) > 0)
             new Item { Kind = "text", Text = "Hello" },
         },
     };
-    readonly StackPanel rowsPanel = new() { Spacing = 10 };
+    readonly StackPanel rowsPanel = new() { Spacing = 16 };
     readonly ComboBox align = new()
     {
         ItemsSource = new[] { "left", "center", "right" },
         SelectedIndex = 0,
+    };
+    const string DefaultFont = "wickliffe sans";
+    const string DefaultFontStyle = "Medium";
+    readonly ComboBox fontBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly TextBox fontStyle = new()
+    {
+        Text = DefaultFontStyle,
+        Watermark = "e.g. Bold, Italic (optional)",
     };
     readonly Dictionary<string, TextBox> nums = new();
     readonly TextBlock status = new()
@@ -248,7 +258,7 @@ if (len(sign_rows) > 0)
             Application.Current.Resources["ControlContentThemeFontSize"] = size.Value;
         };
         align.SelectionChanged += (_, _) => Schedule();
-        var dims = new StackPanel { Spacing = 6 };
+        var dims = new StackPanel { Spacing = 8, Margin = new Thickness(0, 6) };
         foreach (var f in Fields)
         {
             var tb = new TextBox { Text = f.D, Width = 100 };
@@ -274,55 +284,136 @@ if (len(sign_rows) > 0)
                 }
             );
         }
+        var fonts = new List<string> { DefaultFont };
+        try
+        {
+            fonts.AddRange(
+                FontManager
+                    .Current.SystemFonts.Select(f => f.Name)
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Where(n => !n.Equals(DefaultFont, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            );
+        }
+        catch { }
+        fontBox.ItemsSource = fonts;
+        fontBox.SelectedIndex = 0;
+        fontBox.SelectionChanged += (_, _) => Schedule();
+        fontStyle.TextChanged += (_, _) => Schedule();
+        var fontPanel = new StackPanel
+        {
+            Spacing = 8,
+            Margin = new Thickness(0, 8, 0, 0),
+            Children =
+            {
+                new TextBlock { Text = "Font family" },
+                fontBox,
+                new TextBlock { Text = "Font style" },
+                fontStyle,
+            },
+        };
         var left = new StackPanel
         {
             Spacing = 6,
             Margin = new Thickness(12),
             Children =
             {
+                // new StackPanel
+                // {
+                //     Orientation = Orientation.Horizontal,
+                //     Spacing = 8,
+                //     Margin = new Thickness(0, 0, 0, 12),
+                //     Children =
+                //     {
+                //         Btn("\u21B6 Undo", () => Restore(undo, redo)),
+                //         Btn("\u21B7 Redo", () => Restore(redo, undo)),
+                //     },
+                // },
+                // new Expander
+                // {
+                //     Header = "Settings",
+                //     Margin = new Thickness(0, 0, 0, 12),
+                //     Content = new StackPanel
+                //     {
+                //         Spacing = 8,
+                //         Margin = new Thickness(0, 6),
+                //         Children =
+                //         {
+                //             dark,
+                //             new TextBlock { Text = "Font size" },
+                //             size,
+                //         },
+                //     },
+                // },
+
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
-                    Spacing = 6,
+                    Spacing = 8,
+                    Margin = new Thickness(0, 0, 0, 12),
                     Children =
                     {
                         Btn("\u21B6 Undo", () => Restore(undo, redo)),
                         Btn("\u21B7 Redo", () => Restore(redo, undo)),
-                    },
-                },
-                new Expander
-                {
-                    Header = "Settings",
-                    Content = new StackPanel
-                    {
-                        Spacing = 6,
-                        Children =
+                        
+                        new Expander
                         {
-                            dark,
-                            new TextBlock { Text = "Font size" },
-                            size,
+                            Header = "Settings",
+                            Content = new StackPanel
+                            {
+                                Spacing = 8,
+                                Margin = new Thickness(8),
+                                Children =
+                                {
+                                    dark,
+                                    new TextBlock { Text = "Font size" },
+                                    size,
+                                },
+                            },
                         },
+                        
                     },
                 },
-                new TextBlock { Text = "Rows", FontWeight = FontWeight.Bold },
-                rowsPanel,
-
-                
-                Btn("+ Add row", () =>
+                Divider(),
+                new TextBlock
                 {
-                    data.Add(new());
-                    Changed();
-                }),
-                new Border 
-                { 
-                    Height = 1, 
-                    Background = Brushes.Gray, // Or Brushes.LightGray / SolidColorBrush.Parse("#333333")
-                    Margin = new Thickness(0, 8) 
+                    Text = "Rows",
+                    FontWeight = FontWeight.Bold,
+                    FontSize = 16,
+                    Margin = new Thickness(0, 4, 0, 4),
                 },
-                new TextBlock { Text = "Row alignment", FontSize = 16, Margin = new Thickness(0, 0, 0, 12)},
+                rowsPanel,
+                Btn(
+                    "+ Add row",
+                    () =>
+                    {
+                        data.Add(new());
+                        Changed();
+                    },
+                    new Thickness(0, 8, 0, 0)
+                ),
+                Divider(),
+                new TextBlock
+                {
+                    Text = "Row alignment",
+                    FontWeight = FontWeight.Bold,
+                    FontSize = 16,
+                    Margin = new Thickness(0, 4, 0, 4),
+                },
                 align,
-                new Expander { Header = "Dimensions", Content = dims, Margin = new Thickness(0, 0, 0, 8) },
-                Btn("Export 3MF", Export),
+                Divider(),
+                new TextBlock
+                {
+                    Text = "Text font",
+                    FontWeight = FontWeight.Bold,
+                    FontSize = 16,
+                    Margin = new Thickness(0, 4, 0, 0),
+                },
+                fontPanel,
+                Divider(),
+                new Expander { Header = "Dimensions", Content = dims },
+                Btn("Export 3MF", Export, new Thickness(0, 24, 0, 8)),
             },
         };
         AddHandler(
@@ -419,12 +510,24 @@ if (len(sign_rows) > 0)
     }
 
     // Makes a button that runs an action when clicked.
-    static Button Btn(string text, Action click)
+    static Button Btn(string text, Action click, Thickness? margin = null)
     {
         var b = new Button { Content = text };
+        if (margin != null)
+            b.Margin = margin.Value;
         b.Click += (_, _) => click();
         return b;
     }
+
+    // Makes a thin horizontal line used to separate sections of the side bar.
+    static Border Divider() =>
+        new()
+        {
+            Height = 1,
+            Background = Brushes.Gray,
+            Opacity = 0.4,
+            Margin = new Thickness(0, 12),
+        };
 
     // Makes a delete button docked to the right.
     static Button Del(Action click)
@@ -480,7 +583,13 @@ if (len(sign_rows) > 0)
     // Serialises the rows, alignment and dimension values into a JSON snapshot.
     string Snap() =>
         JsonSerializer.Serialize(
-            new State(data, align.SelectedIndex, Fields.Select(f => nums[f.N].Text + "").ToArray()),
+            new State(
+                data,
+                align.SelectedIndex,
+                Fields.Select(f => nums[f.N].Text + "").ToArray(),
+                fontBox.SelectedItem as string ?? DefaultFont,
+                fontStyle.Text + ""
+            ),
             Json
         );
 
@@ -507,6 +616,8 @@ if (len(sign_rows) > 0)
         data.Clear();
         data.AddRange(st.Rows);
         align.SelectedIndex = st.Align;
+        fontBox.SelectedItem = st.Font;
+        fontStyle.Text = st.FontStyle;
         for (int i = 0; i < Fields.Length; i++)
             nums[Fields[i].N].Text = st.Nums[i];
         Changed();
@@ -658,9 +769,94 @@ if (len(sign_rows) > 0)
             menu.Items.Add(MI("Text", () => add(new Item { Kind = "text" })));
             menu.Items.Add(icons);
             menu.Items.Add(MI("Space", () => add(new Item { Kind = "space" })));
-            card.Children.Add(new Button { Content = "+ Add item", Flyout = menu });
+            card.Children.Add(
+                new Button
+                {
+                    Content = "+ Add item",
+                    Flyout = menu,
+                    Margin = new Thickness(0, 4, 0, 0),
+                }
+            );
             rowsPanel.Children.Add(card);
         }
+    }
+
+    static bool IsLimit(string name) => name.StartsWith("max_sign_");
+
+    // True when the text means "no limit" (inf, infinity, empty).
+    static bool IsInf(string t)
+    {
+        t = (t + "").Trim().ToLowerInvariant();
+        return t == "" || t == "inf" || t == "infinity" || t == "\u221E";
+    }
+
+    // Reads a size limit from its box; infinity when blank, "inf" or not a valid number.
+    double Limit(string name) =>
+        !IsInf(nums[name].Text)
+        && double.TryParse(nums[name].Text, NumberStyles.Float, Inv, out var v)
+            ? v
+            : double.PositiveInfinity;
+
+    // Describes how the sign goes over the max length/width, or returns null when it fits.
+    string LimitWarning(Mesh[] m)
+    {
+        var v = m.Where(x => x != null).SelectMany(x => x.V).ToList();
+        if (v.Count == 0)
+            return null;
+        double w = v.Max(p => p.X) - v.Min(p => p.X);
+        double h = v.Max(p => p.Y) - v.Min(p => p.Y);
+        double maxLen = Limit("max_sign_len"),
+            maxWid = Limit("max_sign_wid");
+        var msgs = new List<string>();
+        if (w > maxLen + 0.01)
+            msgs.Add(
+                $"The sign is {w:F1} mm long, over the max length of {maxLen:G} mm (text is already wrapped as far as it can be)."
+            );
+        if (h > maxWid + 0.01)
+            msgs.Add(
+                $"The sign is {h:F1} mm wide, over the max width of {maxWid:G} mm (wrapping the text adds rows, which makes it wider)."
+            );
+        return msgs.Count == 0 ? null : string.Join("\n", msgs);
+    }
+
+    // Shows a yes/no dialog and returns true when the person chooses to continue.
+    async Task<bool> Confirm(string title, string message, string yesText)
+    {
+        var ok = false;
+        var dlg = new Window
+        {
+            Title = title,
+            Width = 480,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        var yes = new Button { Content = yesText };
+        var no = new Button { Content = "Cancel" };
+        yes.Click += (_, _) =>
+        {
+            ok = true;
+            dlg.Close();
+        };
+        no.Click += (_, _) => dlg.Close();
+        dlg.Content = new StackPanel
+        {
+            Margin = new Thickness(20),
+            Spacing = 16,
+            Children =
+            {
+                new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Children = { no, yes },
+                },
+            },
+        };
+        await dlg.ShowDialog(this);
+        return ok;
     }
 
     // Rebuilds the OpenSCAD meshes and redraws the preview, cancelling any build still running.
@@ -682,8 +878,13 @@ if (len(sign_rows) > 0)
             if (v.Count == 0)
                 status.Text = "Nothing to preview.";
             else
+            {
                 status.Text =
                     $"{v.Max(p => p.X) - v.Min(p => p.X):F1} x {v.Max(p => p.Y) - v.Min(p => p.Y):F1} x {v.Max(p => p.Z) - v.Min(p => p.Z):F1} mm";
+                var warn = LimitWarning(m);
+                if (warn != null)
+                    status.Text += "\n\u26A0 " + warn;
+            }
         }
         catch (OperationCanceledException) { }
         catch (Exception e)
@@ -693,9 +894,35 @@ if (len(sign_rows) > 0)
         }
     }
 
-    // Asks for a file name, rebuilds the meshes and saves them as a 3MF file.
+    // Rebuilds the meshes, warns if the sign is over the max length/width, asks for a file name and saves a 3MF.
     async void Export()
     {
+        status.Text = "Building...";
+        Mesh[] m;
+        try
+        {
+            m = await Build(CancellationToken.None);
+            if (m[0] == null && m[1] == null)
+                throw new Exception("Nothing to export.");
+        }
+        catch (Exception e)
+        {
+            status.Text = "Export failed: " + e.Message;
+            return;
+        }
+        var warn = LimitWarning(m);
+        if (
+            warn != null
+            && !await Confirm(
+                "Sign is over the size limit",
+                warn + "\n\nDo you want to export it anyway?",
+                "Export anyway"
+            )
+        )
+        {
+            status.Text = "Export cancelled.";
+            return;
+        }
         var file = await StorageProvider.SaveFilePickerAsync(
             new FilePickerSaveOptions
             {
@@ -708,13 +935,12 @@ if (len(sign_rows) > 0)
             }
         );
         if (file == null)
+        {
+            status.Text = "Export cancelled.";
             return;
-        status.Text = "Exporting...";
+        }
         try
         {
-            var m = await Build(CancellationToken.None);
-            if (m[0] == null && m[1] == null)
-                throw new Exception("Nothing to export.");
             Write3mf(m, file.TryGetLocalPath());
             status.Text = "Exported " + file.TryGetLocalPath();
         }
@@ -759,6 +985,9 @@ if (len(sign_rows) > 0)
                 rowList.Add(string.Join(' ', toks));
         }
         D("language_mode", J("english_only"));
+        var family = fontBox.SelectedItem as string ?? DefaultFont;
+        var style = (fontStyle.Text + "").Trim();
+        D("text_font", J(style == "" ? family : $"{family}:style={style}"));
         D("row_align", J((string)align.SelectedItem));
         for (int i = 0; i < 4; i++)
         {
@@ -777,6 +1006,8 @@ if (len(sign_rows) > 0)
         D("extra_rows", J(rowList.ToArray()));
         foreach (var f in Fields)
         {
+            if (IsLimit(f.N) && IsInf(nums[f.N].Text))
+                continue; // no limit: leave the .scad default (effectively infinite)
             if (!double.TryParse(nums[f.N].Text, NumberStyles.Float, Inv, out var n))
                 throw new Exception($"{f.L}: enter a valid number.");
             if (n < f.Min)
