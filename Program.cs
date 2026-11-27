@@ -319,34 +319,6 @@ if (len(sign_rows) > 0)
             Margin = new Thickness(12),
             Children =
             {
-                // new StackPanel
-                // {
-                //     Orientation = Orientation.Horizontal,
-                //     Spacing = 8,
-                //     Margin = new Thickness(0, 0, 0, 12),
-                //     Children =
-                //     {
-                //         Btn("\u21B6 Undo", () => Restore(undo, redo)),
-                //         Btn("\u21B7 Redo", () => Restore(redo, undo)),
-                //     },
-                // },
-                // new Expander
-                // {
-                //     Header = "Settings",
-                //     Margin = new Thickness(0, 0, 0, 12),
-                //     Content = new StackPanel
-                //     {
-                //         Spacing = 8,
-                //         Margin = new Thickness(0, 6),
-                //         Children =
-                //         {
-                //             dark,
-                //             new TextBlock { Text = "Font size" },
-                //             size,
-                //         },
-                //     },
-                // },
-
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -356,7 +328,7 @@ if (len(sign_rows) > 0)
                     {
                         Btn("\u21B6 Undo", () => Restore(undo, redo)),
                         Btn("\u21B7 Redo", () => Restore(redo, undo)),
-                        
+
                         new Expander
                         {
                             Header = "Settings",
