@@ -60,8 +60,6 @@ class PreviewView : Control
 
     static readonly float FovY = 35f * MathF.PI / 180f;
     static readonly float TanV = MathF.Tan(FovY / 2);
-    // const float DefYaw = -MathF.PI / 2 + 0.45f;
-    // const float DefPitch = 0.65f;
     const float DefYaw = -MathF.PI / 2;
     const float DefPitch = MathF.PI / 2 - 0.002f;
     const float TopPitch = MathF.PI / 2 - 0.002f;
@@ -85,6 +83,20 @@ class PreviewView : Control
     V3 center;
     float radius = 1;
     bool hasMesh;
+
+    bool showGrid;
+    float gx0, gx1, gy0, gy1, gz; // plate bounds + top surface height
+
+    public bool ShowGrid
+    {
+        get => showGrid;
+        set
+        {
+            showGrid = value;
+            InvalidateVisual();
+        }
+    }
+
     int meshVersion;
 
     // ---- camera ----
@@ -210,6 +222,13 @@ class PreviewView : Control
         }
         center = new V3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
         radius = MathF.Max(0.5f * MathF.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0)), 1f);
+        // Grid bounds come from the backing plate (mesh 0) when present.
+        var plate = meshes[0] ?? meshes.First(m => m != null);
+        gx0 = plate.V.Min(v => v.X);
+        gx1 = plate.V.Max(v => v.X);
+        gy0 = plate.V.Min(v => v.Y);
+        gy1 = plate.V.Max(v => v.Y);
+        gz = plate.V.Max(v => v.Z);
         hasMesh = true;
         // Keep the user's zoom/pan across edits; otherwise re-frame the new sign.
         if (!userMoved)
@@ -364,7 +383,8 @@ class PreviewView : Control
             )
         )
             c.DrawImage(bmp, new Rect(0, 0, w, h), rect);
-
+        if (showGrid)
+            DrawGrid(c, rect);
         hint ??= new FormattedText(
             "Drag: orbit   Right-drag: pan   Wheel: zoom   Double-click: angled / top",
             CultureInfo.InvariantCulture,
@@ -374,6 +394,98 @@ class PreviewView : Control
             new SolidColorBrush(Color.FromArgb(170, 128, 128, 128))
         );
         c.DrawText(hint, new Point(8, rect.Height - hint.Height - 6));
+    }
+
+    void DrawGrid(DrawingContext c, Rect rect)
+    {
+        Basis(out var eye, out var r, out var u, out var f);
+        double focal = rect.Height * 0.5 / TanV;
+        float near = MathF.Max(0.01f, dist * 0.02f);
+
+        // Projects a world point to screen space (false if behind the camera).
+        bool Proj(float x, float y, out Point p)
+        {
+            var d = new V3(x, y, gz) - eye;
+            float cx = V3.Dot(d, r),
+                cy = V3.Dot(d, u),
+                cz = V3.Dot(d, f);
+            if (cz <= near)
+            {
+                p = default;
+                return false;
+            }
+            p = new Point(rect.Width / 2 + cx / cz * focal, rect.Height / 2 - cy / cz * focal);
+            return true;
+        }
+
+        float w = gx1 - gx0,
+            h = gy1 - gy0;
+
+        // Pick a "nice" spacing so there are roughly 10-25 lines across the longest side.
+        float step = 1;
+        foreach (var s in new[] { 1f, 2f, 5f, 10f, 20f, 25f, 50f, 100f, 200f, 500f })
+        {
+            step = s;
+            if (MathF.Max(w, h) / s <= 25)
+                break;
+        }
+
+        var minor = new Pen(new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)), 1);
+        var edge = new Pen(new SolidColorBrush(Color.FromArgb(220, 255, 200, 0)), 1.5);
+        var labelBrush = new SolidColorBrush(Color.FromArgb(200, 128, 128, 128));
+
+        // Draws a world-space line if both ends are visible.
+        void Line(float xa, float ya, float xb, float yb, Pen pen)
+        {
+            if (Proj(xa, ya, out var a) && Proj(xb, yb, out var b))
+                c.DrawLine(pen, a, b);
+        }
+
+        // Draws a text label centred on a world point, nudged by (ox, oy) screen pixels.
+        void Label(string text, float x, float y, double ox, double oy)
+        {
+            if (!Proj(x, y, out var p))
+                return;
+            var ft = new FormattedText(
+                text,
+                CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight,
+                Typeface.Default,
+                10,
+                labelBrush
+            );
+            c.DrawText(ft, new Point(p.X - ft.Width / 2 + ox, p.Y - ft.Height / 2 + oy));
+        }
+
+        // Vertical lines (X positions), labelled along the bottom edge.
+        for (float x = 0; x < w - 0.001f; x += step)
+        {
+            Line(gx0 + x, gy0, gx0 + x, gy1, minor);
+            if (x > 0)
+                Label(x.ToString("0.##", CultureInfo.InvariantCulture), gx0 + x, gy0, 0, 12);
+        }
+        // Horizontal lines (Y positions), labelled along the left edge.
+        for (float y = 0; y < h - 0.001f; y += step)
+        {
+            Line(gx0, gy0 + y, gx1, gy0 + y, minor);
+            if (y > 0)
+                Label(y.ToString("0.##", CultureInfo.InvariantCulture), gx0, gy0 + y, -14, 0);
+        }
+
+        // Outline marking the real sign size.
+        Line(gx0, gy0, gx1, gy0, edge);
+        Line(gx1, gy0, gx1, gy1, edge);
+        Line(gx1, gy1, gx0, gy1, edge);
+        Line(gx0, gy1, gx0, gy0, edge);
+
+        Label(
+            $"{w.ToString("0.#", CultureInfo.InvariantCulture)} mm",
+            (gx0 + gx1) / 2, gy1, 0, -12
+        );
+        Label(
+            $"{h.ToString("0.#", CultureInfo.InvariantCulture)} mm",
+            gx1, (gy0 + gy1) / 2, 28, 0
+        );
     }
 
     // Projects, shades and rasterizes the whole mesh into the pixel buffer, then uploads it.
@@ -779,6 +891,8 @@ if (len(sign_rows) > 0)
             else
                 Application.Current.RequestedThemeVariant = ThemeVariant.Light;
         };
+        var grid = new ToggleSwitch { Content = "Show grid", IsChecked = false };
+        grid.IsCheckedChanged += (_, _) => view.ShowGrid = grid.IsChecked == true;
         var size = new Slider
         {
             Minimum = 10,
@@ -874,6 +988,7 @@ if (len(sign_rows) > 0)
                                 Children =
                                 {
                                     dark,
+                                    grid,
                                     new TextBlock { Text = "Font size" },
                                     size,
                                 },
