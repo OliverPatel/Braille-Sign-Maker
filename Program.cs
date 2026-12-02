@@ -386,7 +386,7 @@ class PreviewView : Control
         if (showGrid)
             DrawGrid(c, rect);
         hint ??= new FormattedText(
-            "Drag: orbit   Right-drag: pan   Wheel: zoom   Double-click: angled / top",
+            "Drag: orbit   Right-drag: pan   Wheel: zoom   Double-click: reset",
             CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight,
             Typeface.Default,
@@ -958,8 +958,8 @@ if (len(sign_rows) > 0)
             {
                 new TextBlock { Text = "Font family" },
                 fontBox,
-                new TextBlock { Text = "Font style" },
-                fontStyle,
+                //new TextBlock { Text = " tyle" },
+                //fontStyle,
             },
         };
         var left = new StackPanel
