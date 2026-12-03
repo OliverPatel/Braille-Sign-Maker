@@ -48,11 +48,28 @@ function text_w_est(s) = str_w(s) / 1000 * text_size * em_factor;
 braille_h = 2 * dot_sp + dot_d;
 block_h   = text_size + line_gap + braille_h;
 
-// One line of text with its braille underneath
-module language_block(txt, base_y) {
+// ---- text wrap (only does anything when W is smaller than the text; W = 1e9 means no limit) ----
+lp = text_size * 1.3;   // distance between wrapped text lines
+function wsplit(s, i = 0, st = 0, acc = []) =
+    i >= len(s) ? (i > st ? concat(acc, [substr(s, st, i - st)]) : acc)
+    : s[i] == " " ? wsplit(s, i + 1, i + 1, i > st ? concat(acc, [substr(s, st, i - st)]) : acc)
+    : wsplit(s, i + 1, st, acc);
+function wrap_go(w, W, i = 0, cur = "", acc = []) =
+    i >= len(w) ? concat(acc, [cur])
+    : cur == "" ? wrap_go(w, W, i + 1, w[i], acc)
+    : text_w_est(str(cur, " ", w[i])) <= W ? wrap_go(w, W, i + 1, str(cur, " ", w[i]), acc)
+    : wrap_go(w, W, i + 1, w[i], concat(acc, [cur]));
+function wrap_lines(s, W) = W >= 1e8 || len(wsplit(s)) == 0 ? [s] : wrap_go(wsplit(s), W);
+function text_w_max(s, W) = max([for (l = wrap_lines(s, W)) text_w_est(l)]);
+function block_hn(s, W) = block_h + (len(wrap_lines(s, W)) - 1) * lp;   // height of a wrapped block
+
+// Text (wrapped into lines) with ONE braille line for the whole string underneath
+module language_block(txt, base_y, W = 1e9) {
     if (len(txt) > 0) {
-        translate([padding, base_y + braille_h + line_gap, 0])
-            linear_extrude(text_height) text(txt, size = text_size, font = "wickliffe sans:style=Medium");
+        ls = wrap_lines(txt, W);
+        for (k = [0 : len(ls) - 1])
+            translate([padding, base_y + braille_h + line_gap + (len(ls) - 1 - k) * lp, 0])
+                linear_extrude(text_height) text(ls[k], size = text_size, font = "wickliffe sans:style=Medium");
 
         translate([padding + dot_d / 2, base_y + dot_d / 2, 0])
             braille_line(txt);

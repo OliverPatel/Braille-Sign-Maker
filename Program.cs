@@ -847,6 +847,7 @@ if (len(sign_rows) > 0)
         },
     };
     readonly StackPanel rowsPanel = new() { Spacing = 16 };
+    readonly ToggleSwitch wrap = new() { Content = "Wrap text"};
     readonly ComboBox align = new()
     {
         ItemsSource = new[] { "left", "center", "right" },
@@ -891,6 +892,7 @@ if (len(sign_rows) > 0)
             else
                 Application.Current.RequestedThemeVariant = ThemeVariant.Light;
         };
+        wrap.IsCheckedChanged += (_, _) => Schedule();
         var grid = new ToggleSwitch { Content = "Show grid", IsChecked = false };
         grid.IsCheckedChanged += (_, _) => view.ShowGrid = grid.IsChecked == true;
         var size = new Slider
@@ -989,6 +991,7 @@ if (len(sign_rows) > 0)
                                 {
                                     dark,
                                     grid,
+                                    wrap,
                                     new TextBlock { Text = "Font size" },
                                     size,
                                 },
@@ -1432,11 +1435,11 @@ if (len(sign_rows) > 0)
         var msgs = new List<string>();
         if (w > maxLen + 0.01)
             msgs.Add(
-                $"The sign is {w:F1} mm long, over the max length of {maxLen:G} mm (text is already wrapped as far as it can be)."
+                $"The sign is {w:F1} mm long, over the max length of {maxLen:G} mm (try turning text wrap on in the settings tab)."
             );
         if (h > maxWid + 0.01)
             msgs.Add(
-                $"The sign is {h:F1} mm wide, over the max width of {maxWid:G} mm (wrapping the text adds rows, which makes it wider)."
+                $"The sign is {h:F1} mm wide, over the max width of {maxWid:G} mm (you may need to make this into 2 signs)."
             );
         return msgs.Count == 0 ? null : string.Join("\n", msgs);
     }
@@ -1611,6 +1614,7 @@ if (len(sign_rows) > 0)
         var style = (fontStyle.Text + "").Trim();
         D("text_font", J(style == "" ? family : $"{family}:style={style}"));
         D("row_align", J((string)align.SelectedItem));
+        D("wrap_text", wrap.IsChecked == true ? "true" : "false");
         for (int i = 0; i < 4; i++)
         {
             var name = "english_text";

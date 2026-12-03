@@ -100,6 +100,9 @@ extra_maori_texts   = [];
 extra_rows          = [];
 // Measured outline of each icon: [name, xmin, ymin, xmax, ymax] in icon units (filled in by the app)
 icon_bbox = [];
+// Text wrap: when on, text that would push a row past max_sign_len wraps at a space, with all its braille on one line underneath (filled in by the app)
+wrap_text    = false;
+max_sign_len = 1e9;
 standalone        = false; // stop each file drawing its own sign
 unisex_standalone = false;
 $fn = 32;
@@ -142,13 +145,13 @@ english_texts = concat([english_text, english_text_2, english_text_3, english_te
 maori_texts   = concat([maori_text,   maori_text_2,   maori_text_3,   maori_text_4],   extra_maori_texts);
 
 function lang_text(l, b = 1) = l == "english" ? english_texts[b - 1] : maori_texts[b - 1];
-function lang_w(l, b = 1) = max(text_w_est(lang_text(l, b)), len(braille_cells(lang_text(l, b))) * cell_w);
+function lang_w(l, b = 1, W = 1e9) = max(text_w_max(lang_text(l, b), W), len(braille_cells(lang_text(l, b))) * cell_w);
 
 pitch = block_h + line_gap;// distance between language blocks
 
 function langs_of(b) = [for (l = language_order) if (len(lang_text(l, b)) > 0) l];
-function text_w_of(b) = len(langs_of(b)) > 0 ? max([for (l = langs_of(b)) lang_w(l, b)]) : 0;
-function text_h_of(b) = len(langs_of(b)) > 0 ? len(langs_of(b)) * block_h + (len(langs_of(b)) - 1) * line_gap : 0;
+function text_w_of(b, W = 1e9) = len(langs_of(b)) > 0 ? max([for (l = langs_of(b)) lang_w(l, b, W)]) : 0;
+function text_h_of(b, W = 1e9) = len(langs_of(b)) > 0 ? sumv([for (l = langs_of(b)) block_hn(lang_text(l, b), W)]) + (len(langs_of(b)) - 1) * line_gap : 0;
 
 room_w = max(text_w_est(room_number), len(braille_cells(room_number)) * cell_w);
 
@@ -180,7 +183,14 @@ function item_ok(it) =
 
 function parse_row(r) = [for (t = split(r)) let(it = parse_item(t)) if (item_ok(it)) it];
 
-sign_rows = [for (r = rows_raw) let(pr = parse_row(r)) if (len(pr) > 0) pr];
+// Item 4th value = width the item may use (only set when wrap_text is on): max length - borders - the other items in the row
+function wrap_row(pr) = !wrap_text ? pr :
+    [for (i = [0 : len(pr) - 1])
+        concat(pr[i], [max(max_sign_len - 2 * padding - gap * (len(pr) - 1)
+            - sumv([for (j = [0 : len(pr) - 1]) if (j != i) iw(pr[j], row_icon_h(pr))]), 3 * text_size)])];
+function itw(it) = is_undef(it[3]) ? 1e9 : it[3];
+
+sign_rows = [for (r = rows_raw) let(pr = parse_row(r)) if (len(pr) > 0) wrap_row(pr)];
 
 //sizes 
 function is_lang(n) = n == "maori" || n == "english";
@@ -202,15 +212,15 @@ function icon_w(name, hs) = let(b = icon_bb(name)) (b[2] - b[0]) * hs / (b[3] - 
 
 // hs = icon height for the row the item is in
 function iw(it, hs) =
-    it[0] == "text"  ? text_w_of(it[2]) :
-    is_lang(it[0])   ? lang_w(it[0], it[2]) :
+    it[0] == "text"  ? text_w_of(it[2], itw(it)) :
+    is_lang(it[0])   ? lang_w(it[0], it[2], itw(it)) :
     it[0] == "room"  ? room_w :
     it[0] == "space" ? icon_size :
     it[1]            ? max(icon_w(it[0], hs), room_w) : icon_w(it[0], hs);
 
 function ih(it, hs) =
-    it[0] == "text"  ? text_h_of(it[2]) :
-    is_lang(it[0])   ? block_h :
+    it[0] == "text"  ? text_h_of(it[2], itw(it)) :
+    is_lang(it[0])   ? block_hn(lang_text(it[0], it[2]), itw(it)) :
     it[0] == "room"  ? block_h :
     it[0] == "space" ? 0 :
     it[1]            ? hs + gap + block_h : hs;
@@ -260,17 +270,18 @@ module icon_2d(name) {
 }
 
 // Both languages + braille of text number b, lower-left corner at 0,0, left aligned
-module text_block(b) {
+module text_block(b, W = 1e9) {
     ls = langs_of(b);
     translate([-padding, -padding])
         for (i = [0 : len(ls) - 1])
-            language_block(lang_text(ls[i], b), padding + (len(ls) - 1 - i) * pitch);
+            language_block(lang_text(ls[i], b),
+                padding + sumv([for (j = [0 : len(ls) - 1]) if (j > i) block_hn(lang_text(ls[j], b), W) + line_gap]), W);
 }
 
 // One string + its braille, lower-left corner at 0,0
-module single_block(s) {
+module single_block(s, W = 1e9) {
     translate([-padding, -padding])
-        language_block(s, padding);
+        language_block(s, padding, W);
 }
 
 // Draw an icon so its outline is h tall with its lower-left corner at x, y
@@ -285,8 +296,8 @@ module icon_at(name, x, y, h) {
 // Draw one item with its lower-left corner at 0,0
 module draw_item(it, hs) {
     w = iw(it, hs);
-    if      (it[0] == "text")    text_block(it[2]);
-    else if (is_lang(it[0]))     single_block(lang_text(it[0], it[2]));
+    if      (it[0] == "text")    text_block(it[2], itw(it));
+    else if (is_lang(it[0]))     single_block(lang_text(it[0], it[2]), itw(it));
     else if (it[0] == "room")    single_block(room_number);
     else if (it[0] == "space")   { }
     else if (it[1]) {
