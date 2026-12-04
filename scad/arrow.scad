@@ -1,7 +1,7 @@
-size    = 80;   //sign width/height mm
-base_t  = 3;    //thickness mm
-icon_t  = 2;    // raised icon height mm
-icon_s  = 0.75; // icon scale inside the sign (0-1)
+sign_size = 80;//sign width/height mm
+base_thickness = 3;//thickness mm
+icon_height = 2;// raised icon height mm
+icon_size = 0.75;// icon scale inside the sign (0-1)
 
 $fn = 48;
 
@@ -12,8 +12,8 @@ direction = "down";
 module rr() { offset(r=8) square(84, center=true); }
 
 module plaque() {
-    color("#1f4e9c") linear_extrude(base_t) rr();
-    color("white") translate([0,0,base_t]) linear_extrude(icon_t*0.5)
+    color("#1f4e9c") linear_extrude(base_thickness) rr();
+    color("white") translate([0,0,base_thickness]) linear_extrude(icon_height*0.5)
         difference() { rr(); offset(delta=-3) rr(); }
 }
 
@@ -45,9 +45,9 @@ module arrow() {
     }
 }
 if (standalone){
-    scale([size/100,size/100,1]) {
+    scale([sign_size/100,sign_size/100,1]) {
         plaque();
-        color("white") translate([0,0,base_t]) linear_extrude(icon_t)
-            scale(icon_s) arrow();
+        color("white") translate([0,0,base_thickness]) linear_extrude(icon_height)
+            scale(icon_size) arrow();
     }
 }
