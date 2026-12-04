@@ -1443,7 +1443,7 @@ if (len(sign_rows) > 0)
             );
         return msgs.Count == 0 ? null : string.Join("\n", msgs);
     }
-
+ 
     // Shows a yes/no dialog and returns true when the person chooses to continue.
     async Task<bool> Confirm(string title, string message, string yesText)
     {
@@ -1452,7 +1452,7 @@ if (len(sign_rows) > 0)
         {
             Title = title,
             Width = 480,
-            SizeToContent = SizeToContent.Height,
+            SizeToContent = SizeToContent.Height, 
             CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };

@@ -39,8 +39,8 @@ CAPITAL_SIGN = [6];
 LETTER_SIGN = [5,6];
 
 //Punctuation
-PUNCT = ",;:-'()_.";
-PUNCT_CELLS = [
+PUNCTUATION = ",;:-'()_.";
+PUNCTUATION_CELLS = [
   [[2]],            // ,
   [[2,3]],          // ;
   [[2,5]],          // :
@@ -61,8 +61,8 @@ MACRON_CHARS = "āēīōūĀĒĪŌŪ";
 MACRON_BASE  = "aeiouAEIOU";
 
 //Helpers 
-function idx(c, set) =
-  let(r = search(c, set))
+function find_char_index(current, set) =
+  let(r = search(current, set))
   [
     if (len(r) > 0) r[0]
     else -1
@@ -76,43 +76,56 @@ function prev_char(s, i) =
 
 function char_cells(s, i) =
   let(
-    c = s[i],
-    p = prev_char(s, i),
-    li = idx(c, LETTERS),
-    ui = idx(c, UPPER),
-    di = idx(c, DIGITS),
-    pi = idx(c, PUNCT),
-    mi = idx(c, MACRON_CHARS),
-    p_is_digit = idx(p, DIGITS) >= 0,
-    open_ctx = (i == 0 || p == " " || p == "(" )
+    current = s[i],
+    previous = prev_char(s, i),
+    lower_index = find_char_index(c, LETTERS),
+    upper_index = find_char_index(c, UPPER),
+    digit_index = find_char_index(c, DIGITS),
+    punctuation_index = find_char_index(c, PUNCTUATION),
+    macron_index = find_char_index(c, MACRON_CHARS),
+    previous_is_digit = find_char_index(p, DIGITS) >= 0,
+    opening_context = (i == 0 || previous == " " || previous == "(" )
   )
   [
-    if (li >= 0 && li <= 9 && p_is_digit)
-      [LETTER_SIGN, LETTER_DOTS[li]]
-    else if (li >= 0)
-      [LETTER_DOTS[li]]
-    else if (ui >= 0)
-      [CAPITAL_SIGN, LETTER_DOTS[ui]]
-    else if (di >= 0 && p_is_digit)
-      [LETTER_DOTS[di]]
-    else if (di >= 0)
-      [NUMBER_SIGN, LETTER_DOTS[di]]
-    else if (pi >= 0)
-      PUNCT_CELLS[pi]
-    else if (c == "\"" && open_ctx)
+    if (lower_index >= 0 && lower_index <= 9 && previous_is_digit)
+      [LETTER_SIGN, LETTER_DOTS[lower_index]]
+      
+    else if (lower_index >= 0)
+      [LETTER_DOTS[lower_index]]
+      
+    else if (upper_index >= 0)
+      [CAPITAL_SIGN, LETTER_DOTS[upper_index]]
+      
+    else if (digit_index >= 0 && previous_is_digit)
+      [LETTER_DOTS[digit_index]]
+      
+    else if (digit_index >= 0)
+      [NUMBER_SIGN, LETTER_DOTS[digit_index]]
+      
+    else if (punctuation_index >= 0)
+      PUNCTUATION_CELLS[punctuation_index]
+      
+    else if (c == "\"" && opening_context)
       QUOTE_OPEN
-    else if (c == "\"")
+      
+    else if (current == "\"")
       QUOTE_CLOSE
-    else if (c == "“")
+      
+    else if (current == "“")
       QUOTE_OPEN
-    else if (c == "”")
+      
+    else if (current == "”")
       QUOTE_CLOSE
-    else if (mi >= 5)
-      [CAPITAL_SIGN, MACRON_SIGN, LETTER_DOTS[idx(MACRON_BASE[mi], UPPER)]]
-    else if (mi >= 0)
-      [MACRON_SIGN, LETTER_DOTS[idx(MACRON_BASE[mi], LETTERS)]]
-    else if (c == " ")
+      
+    else if (macron_index >= 5)
+      [CAPITAL_SIGN, MACRON_SIGN, LETTER_DOTS[find_char_index(MACRON_BASE[macron_index], UPPER)]]
+      
+    else if (macron_index >= 0)
+      [MACRON_SIGN, LETTER_DOTS[find_char_index(MACRON_BASE[macron_index], LETTERS)]]
+      
+    else if (current == " ")
       [[]]// space = empty cell
+      
     else
       [[]]// unknown character = blank cell
   ][0];
