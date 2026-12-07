@@ -1,7 +1,7 @@
 
 //braille map/key
 
-LETTERS = "abcdefghijklmnopqrstuvwxyz";
+LOWERCASE_LETTERS = "abcdefghijklmnopqrstuvwxyz";
 LETTER_DOTS = [
   [1],//a
   [1,2],//b
@@ -30,7 +30,7 @@ LETTER_DOTS = [
   [1,3,4,5,6],//y
   [1,3,5,6]//z
 ];
-UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+UPPERCASE_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 //0-9
 DIGITS = "1234567890";
@@ -61,80 +61,67 @@ MACRON_CHARS = "āēīōūĀĒĪŌŪ";
 MACRON_BASE  = "aeiouAEIOU";
 
 //Helpers 
-function find_char_index(current, set) =
-  let(r = search(current, set))
+function find_char_index(character, char_set) =
+  let(matches = search(character, char_set))
   [
-    if (len(r) > 0) r[0]
+    if (len(matches) > 0) matches[0]
     else -1
   ][0];
 
-function prev_char(s, i) =
+function char_before(string, position) =
   [
-    if (i > 0) s[i-1]
+    if (position > 0) string[position-1]
     else " "
   ][0];
 
-function char_cells(s, i) =
+function char_cells(string, position) =
   let(
-    current = s[i],
-    previous = prev_char(s, i),
-    lower_index = find_char_index(c, LETTERS),
-    upper_index = find_char_index(c, UPPER),
-    digit_index = find_char_index(c, DIGITS),
-    punctuation_index = find_char_index(c, PUNCTUATION),
-    macron_index = find_char_index(c, MACRON_CHARS),
-    previous_is_digit = find_char_index(p, DIGITS) >= 0,
-    opening_context = (i == 0 || previous == " " || previous == "(" )
+    current = string[position],
+    previous = char_before(string, position),
+    lower_index = find_char_index(current, LOWERCASE_LETTERS),
+    upper_index = find_char_index(current, UPPERCASE_LETTERS),
+    digit_index = find_char_index(current, DIGITS),
+    punctuation_index = find_char_index(current, PUNCTUATION),
+    macron_index = find_char_index(current, MACRON_CHARS),
+    previous_is_digit = find_char_index(previous, DIGITS) >= 0,
+    is_opening_context = (position == 0 || previous == " " || previous == "(" )
   )
   [
     if (lower_index >= 0 && lower_index <= 9 && previous_is_digit)
       [LETTER_SIGN, LETTER_DOTS[lower_index]]
-      
     else if (lower_index >= 0)
       [LETTER_DOTS[lower_index]]
-      
     else if (upper_index >= 0)
       [CAPITAL_SIGN, LETTER_DOTS[upper_index]]
-      
     else if (digit_index >= 0 && previous_is_digit)
       [LETTER_DOTS[digit_index]]
-      
     else if (digit_index >= 0)
       [NUMBER_SIGN, LETTER_DOTS[digit_index]]
-      
     else if (punctuation_index >= 0)
       PUNCTUATION_CELLS[punctuation_index]
-      
-    else if (c == "\"" && opening_context)
+    else if (current == "\"" && is_opening_context)
       QUOTE_OPEN
-      
     else if (current == "\"")
       QUOTE_CLOSE
-      
     else if (current == "“")
       QUOTE_OPEN
-      
     else if (current == "”")
       QUOTE_CLOSE
-      
     else if (macron_index >= 5)
-      [CAPITAL_SIGN, MACRON_SIGN, LETTER_DOTS[find_char_index(MACRON_BASE[macron_index], UPPER)]]
-      
+      [CAPITAL_SIGN, MACRON_SIGN, LETTER_DOTS[find_char_index(MACRON_BASE[macron_index], UPPERCASE_LETTERS)]]
     else if (macron_index >= 0)
-      [MACRON_SIGN, LETTER_DOTS[find_char_index(MACRON_BASE[macron_index], LETTERS)]]
-      
+      [MACRON_SIGN, LETTER_DOTS[find_char_index(MACRON_BASE[macron_index], LOWERCASE_LETTERS)]]
     else if (current == " ")
       [[]]// space = empty cell
-      
     else
       [[]]// unknown character = blank cell
   ][0];
 
 // Whole string 
-function braille_cells(s) =
+function braille_cells(string) =
   [
-    if (len(s) > 0)
-      [for (i = [0 : len(s) - 1]) for (cell = char_cells(s, i)) cell]
+    if (len(string) > 0)
+      [for (position = [0 : len(string) - 1]) for (cell = char_cells(string, position)) cell]
     else
       []
   ][0];
