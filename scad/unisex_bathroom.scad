@@ -11,7 +11,7 @@ module unisex() {
 }
 
 if (unisex_standalone){
-    scale([size/100,size/100,1]) {
+    scale([sign_size/100,sign_size/100,1]) {
         plaque();
         color("white") translate([0,0,base_thickness]) linear_extrude(icon_height)
             scale(icon_size*0.95) translate([0,-50]) unisex();

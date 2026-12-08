@@ -1,88 +1,88 @@
 include <braille_table.scad>
 
-// Uses text_size, text_height, padding, line_gap, dot_d, dot_h, dot_sp and cell_w from Sign_Maker.scad
+// Uses text_size, text_raise_height, padding, text_braille_gap, braille_dot_diameter, braille_dot_height, braille_dot_spacing and braille_cell_spacing from Sign_Maker.scad
 
-function dot_x(n) =
+function dot_x_offset(dot_number) =
   [
-    if (n > 3) dot_sp
+    if (dot_number > 3) braille_dot_spacing
     else 0
   ][0];
 
-function dot_pos(n) = [ dot_x(n), (2 - ((n - 1) % 3)) * dot_sp ];
+function dot_position(dot_number) = [ dot_x_offset(dot_number), (2 - ((dot_number - 1) % 3)) * braille_dot_spacing ];
 
-module braille_line(s) {
-    cells = braille_cells(s);
+module draw_braille_line(content) {
+    cells = braille_cells(content);
     if (len(cells) > 0) {
-        for (i = [0 : len(cells) - 1])
-            for (d = cells[i])
-                translate([i * cell_w + dot_pos(d)[0], dot_pos(d)[1], 0])
-                    scale([1, 1, dot_h / (dot_d / 2)])
-                        sphere(d = dot_d);
+        for (cell_index = [0 : len(cells) - 1])
+            for (dot_number = cells[cell_index])
+                translate([cell_index * braille_cell_spacing + dot_position(dot_number)[0], dot_position(dot_number)[1], 0])
+                    scale([1, 1, braille_dot_height / (braille_dot_diameter / 2)])
+                        sphere(d = braille_dot_diameter);
     }
 }
 
-module rounded_plate(w, h, t, r) {
-    rr = min(r, min(w, h) / 2);   // stop radius exceeding half the plate
-    if (rr <= 0)
-        cube([w, h, t]);
+module rounded_plate(width, height, thickness, corner_radius) {
+    safe_radius = min(corner_radius, min(width, height) / 2);   // stop radius exceeding half the plate
+    if (safe_radius <= 0)
+        cube([width, height, thickness]);
     else
-        linear_extrude(t)
+        linear_extrude(thickness)
             hull()
-                for (x = [rr, w - rr], y = [rr, h - rr])
-                    translate([x, y]) circle(r = rr);
+                for (x = [safe_radius, width - safe_radius], y = [safe_radius, height - safe_radius])
+                    translate([x, y]) circle(r = safe_radius);
 }
 
 //Text width estimate (scales with text_size; width table is Arial/Liberation Sans advance widths)
-CHAR_CHARS = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-'():;_";
-CHAR_W = [278,
+MEASURED_CHARACTERS = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-'():;_";
+CHARACTER_WIDTHS = [278,
   556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,
   667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,
   556,556,556,556,556,556,556,556,556,556,
   278,278,333,191,333,333,278,278,556];
-em_factor = 1.4;   // OpenSCAD text size -> em height
+em_scale_factor = 1.4;   // OpenSCAD text size -> em height
 
-function char_w(c) = let(i = search(c, CHAR_CHARS)) [
-    if (len(i) > 0) CHAR_W[i[0]]
+function character_width(character) = let(matches = search(character, MEASURED_CHARACTERS)) [
+    if (len(matches) > 0) CHARACTER_WIDTHS[matches[0]]
     else 600
 ][0];
-function str_w(s) = [
-    if (len(s) == 0) 0
-    else [for (i = [0 : len(s) - 1]) char_w(s[i])] * [for (i = [0 : len(s) - 1]) 1]
+function string_width_units(content) = [
+    if (len(content) == 0) 0
+    else [for (index = [0 : len(content) - 1]) character_width(content[index])] * [for (index = [0 : len(content) - 1]) 1]
 ][0];
-function text_w_est(s) = str_w(s) / 1000 * text_size * em_factor;
+function estimate_text_width(content) = string_width_units(content) / 1000 * text_size * em_scale_factor;
 
-braille_h = 2 * dot_sp + dot_d;
-block_h   = text_size + line_gap + braille_h;
+braille_height = 2 * braille_dot_spacing + braille_dot_diameter;
+text_block_height   = text_size + text_braille_gap + braille_height;
 
 // ---- text wrap (only does anything when W is smaller than the text; W = 1e9 means no limit) ----
-lp = text_size * 1.3;   // distance between wrapped text lines
-function wsplit(s, i = 0, st = 0, acc = []) = [
-    if (i >= len(s)) [if (i > st) concat(acc, [substr(s, st, i - st)]) else acc][0]
-    else if (s[i] == " ") wsplit(s, i + 1, i + 1, [if (i > st) concat(acc, [substr(s, st, i - st)]) else acc][0])
-    else wsplit(s, i + 1, st, acc)
+wrapped_line_spacing = text_size * 1.3;   // distance between wrapped text lines
+function split_words(source, index = 0, word_start = 0, results = []) = [
+    if (index >= len(source)) [if (index > word_start) concat(results, [substring(source, word_start, index - word_start)]) else results][0]
+    else if (source[index] == " ") split_words(source, index + 1, index + 1, [if (index > word_start) concat(results, [substring(source, word_start, index - word_start)]) else results][0])
+    else split_words(source, index + 1, word_start, results)
 ][0];
-function wrap_go(w, W, i = 0, cur = "", acc = []) = [
-    if (i >= len(w)) concat(acc, [cur])
-    else if (cur == "") wrap_go(w, W, i + 1, w[i], acc)
-    else if (text_w_est(str(cur, " ", w[i])) <= W) wrap_go(w, W, i + 1, str(cur, " ", w[i]), acc)
-    else wrap_go(w, W, i + 1, w[i], concat(acc, [cur]))
+function wrap_words(words, max_width, index = 0, current_line = "", lines = []) = [
+    if (index >= len(words)) concat(lines, [current_line])
+    else if (current_line == "") wrap_words(words, max_width, index + 1, words[index], lines)
+    else if (estimate_text_width(str(current_line, " ", words[index])) <= max_width) wrap_words(words, max_width, index + 1, str(current_line, " ", words[index]), lines)
+    else wrap_words(words, max_width, index + 1, words[index], concat(lines, [current_line]))
 ][0];
-function wrap_lines(s, W) = [
-    if (W >= 1e8 || len(wsplit(s)) == 0) [s]
-    else wrap_go(wsplit(s), W)
+function wrap_lines(content, max_width) = [
+    if (max_width >= 1e8 || len(split_words(content)) == 0) [content]
+    else wrap_words(split_words(content), max_width)
 ][0];
-function text_w_max(s, W) = max([for (l = wrap_lines(s, W)) text_w_est(l)]);
-function block_hn(s, W) = block_h + (len(wrap_lines(s, W)) - 1) * lp;   // height of a wrapped block
+function widest_wrapped_line(content, max_width) = max([for (line_text = wrap_lines(content, max_width)) estimate_text_width(line_text)]);
+function wrapped_block_height(content, max_width) = text_block_height + (len(wrap_lines(content, max_width)) - 1) * wrapped_line_spacing;   // height of a wrapped block
 
 // Text (wrapped into lines) with ONE braille line for the whole string underneath
-module language_block(txt, base_y, W = 1e9) {
-    if (len(txt) > 0) {
-        ls = wrap_lines(txt, W);
-        for (k = [0 : len(ls) - 1])
-            translate([padding, base_y + braille_h + line_gap + (len(ls) - 1 - k) * lp, 0])
-                linear_extrude(text_height) text(ls[k], size = text_size, font = "wickliffe sans:style=Medium");
+module draw_language_block(content, bottom_y, max_width = 1e9) {
+    if (len(content) > 0) {
+        lines = wrap_lines(content, max_width);
+        for (line_index = [0 : len(lines) - 1])
+            translate([padding, bottom_y + braille_height + text_braille_gap + (len(lines) - 1 - line_index) * wrapped_line_spacing, 0])
+                linear_extrude(text_raise_height) text(lines[line_index], size = text_size, font = "wickliffe sans:style=Medium");
 
-        translate([padding + dot_d / 2, base_y + dot_d / 2, 0])
-            braille_line(txt);
+        translate([padding + braille_dot_diameter / 2, bottom_y + braille_dot_diameter / 2, 0])
+            draw_braille_line(content);
     }
 }

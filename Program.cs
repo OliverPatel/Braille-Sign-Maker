@@ -17,6 +17,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.Rendering.Composition.Animations;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
@@ -783,39 +784,74 @@ class MainWindow : Window
         "Arrow left",
         "Arrow right",
     };
-
-    // N = variable name in the .scad file (do not change), L = label shown in the app,
+    // N = variable name in the .scad file (must match it), L = label shown in the app,
     static readonly (string N, string L, string D, double Min)[] Fields =
     {
-        ("icon_size", "Icon height", "40", 10),
-        ("gap", "Space between items", "8", 0),
+        ("default_icon_size", "Icon height", "40", 10),
+        ("item_gap", "Space between items", "8", 0),
         ("row_gap", "Space between rows", "8", 0),
         ("text_size", "Text size", "15", 4),
-        ("text_height", "Raised text height", "0.6", 0.2),
-        ("line_gap", "Text to braille gap", "8", 0),
-        ("base_thick", "Base thickness", "2", 1),
+        ("text_raise_height", "Raised text height", "0.6", 0.2),
+        ("text_braille_gap", "Text to braille gap", "8", 0),
+        ("plate_thickness", "Base thickness", "2", 1),
         ("padding", "Border around content", "10", 0),
-        ("corner_r", "Corner radius", "4", 0),
-        ("dot_d", "Braille dot diameter", "1.4", 0.8),
-        ("dot_h", "Braille dot height", "0.6", 0.2),
-        ("dot_sp", "Braille dot spacing", "2.4", 1.5),
-        ("cell_w", "Braille cell spacing", "6.0", 4),
+        ("plate_corner_radius", "Corner radius", "4", 0),
+        ("braille_dot_diameter", "Braille dot diameter", "1.4", 0.8),
+        ("braille_dot_height", "Braille dot height", "0.6", 0.2),
+        ("braille_dot_spacing", "Braille dot spacing", "2.4", 1.5),
+        ("braille_cell_spacing", "Braille cell spacing", "6.0", 4),
         ("max_sign_len", "Max sign length", "inf", 10),
         ("max_sign_wid", "Max sign width", "inf", 10),
     };
-    const string BaseGeo = "if (len(sign_rows) > 0) rounded_plate(sw, sh, base_thick, corner_r);";
+    const string BaseGeo = "if (len(sign_rows) > 0) rounded_plate(sign_width, sign_height, plate_thickness, plate_corner_radius);";
     const string DetailGeo =
         @"
 if (len(sign_rows) > 0)
-  translate([0, 0, base_thick]) union()
-    for (k = [0 : len(sign_rows) - 1])
-      for (i = [0 : len(sign_rows[k]) - 1]) {
-        it = sign_rows[k][i];
-        hs = row_icon_h(sign_rows[k]);
-        translate([row_x(k) + item_x(sign_rows[k], i),
-                   row_bottom(k) + (row_h(sign_rows[k]) - ih(it, hs)) / 2, 0])
-          draw_item(it, hs);
+  translate([0, 0, plate_thickness]) union()
+    for (row_index = [0 : len(sign_rows) - 1])
+      for (item_index = [0 : len(sign_rows[row_index]) - 1]) {
+        item = sign_rows[row_index][item_index];
+        icon_h = row_icon_height(sign_rows[row_index]);
+        translate([row_left_x(row_index) + item_x_offset(sign_rows[row_index], item_index),
+                   row_bottom_y(row_index) + (row_height(sign_rows[row_index]) - item_height(item, icon_h)) / 2, 0])
+          draw_item(item, icon_h);
       }";
+
+
+
+
+    // N = variable name in the .scad file (do not change), L = label shown in the app,
+//     static readonly (string N, string L, string D, double Min)[] Fields =
+//     {
+//         ("icon_size", "Icon height", "40", 10),
+//         ("gap", "Space between items", "8", 0),
+//         ("row_gap", "Space between rows", "8", 0),
+//         ("text_size", "Text size", "15", 4),
+//         ("text_height", "Raised text height", "0.6", 0.2),
+//         ("line_gap", "Text to braille gap", "8", 0),
+//         ("base_thick", "Base thickness", "2", 1),
+//         ("padding", "Border around content", "10", 0),
+//         ("corner_r", "Corner radius", "4", 0),
+//         ("dot_d", "Braille dot diameter", "1.4", 0.8),
+//         ("dot_h", "Braille dot height", "0.6", 0.2),
+//         ("dot_sp", "Braille dot spacing", "2.4", 1.5),
+//         ("cell_w", "Braille cell spacing", "6.0", 4),
+//         ("max_sign_len", "Max sign length", "inf", 10),
+//         ("max_sign_wid", "Max sign width", "inf", 10),
+//     };
+//     const string BaseGeo = "if (len(sign_rows) > 0) rounded_plate(sw, sh, base_thick, corner_r);";
+//     const string DetailGeo =
+//         @"
+// if (len(sign_rows) > 0)
+//   translate([0, 0, base_thick]) union()
+//     for (k = [0 : len(sign_rows) - 1])
+//       for (i = [0 : len(sign_rows[k]) - 1]) {
+//         it = sign_rows[k][i];
+//         hs = row_icon_h(sign_rows[k]);
+//         translate([row_x(k) + item_x(sign_rows[k], i),
+//                    row_bottom(k) + (row_h(sign_rows[k]) - ih(it, hs)) / 2, 0])
+//           draw_item(it, hs);
+//       }";
 
     class Item
     {
@@ -1638,9 +1674,15 @@ if (len(sign_rows) > 0)
                 throw new Exception($"{f.L}: enter a valid number.");
             if (n < f.Min)
                 throw new Exception($"{f.L}: must be at least {f.Min}.");
+
             D(f.N, n.ToString("G", Inv));
-            if (f.N == "text_height")
+            if (f.N == "text_raise_height")
                 D("icon_t", n.ToString("G", Inv));
+
+
+            // D(f.N, n.ToString("G", Inv));
+            // if (f.N == "text_height")
+            //     D("icon_t", n.ToString("G", Inv));
         }
         return d;
     }

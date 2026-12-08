@@ -1,9 +1,7 @@
 sign_size = 80;// sign width/height  mm
 base_thickness = 3; //thickness in mm
-icon_height = 2; //raised icon height  mm
+icon_height  = 0.6;    // raised icon height mm
 icon_size = 0.78;// icon scale inside the sign (0-1)
-
-$fn = 48;
 
 standalone = true;
 
@@ -15,25 +13,25 @@ module plaque() {
         difference() { plate_outline(); offset(delta=-3) plate_outline(); }
 }
 
-module line(a, b, w) { hull() { translate(a) circle(d=w); translate(b) circle(d=w); } }
+module rounded_line(start_point, end_point, width) { hull() { translate(start_point) circle(d=width); translate(end_point) circle(d=width); } }
 
 module runner() {
     translate([50,84]) circle(r=8);// head
-    line([40,70], [30,48], 12);// body 
+    rounded_line([40,70], [30,48], 12);// body 
 
-    line([42,60], [60,60], 6); // front arm
+    rounded_line([42,60], [60,60], 6); // front arm
 
     // back arm
-    line([36,72], [20,72], 7); // upper arm
-    line([12,60], [20,72], 6); //lower arm
+    rounded_line([36,72], [20,72], 7); // upper arm
+    rounded_line([12,60], [20,72], 6); //lower arm
 
     // front leg
-    line([30,46], [46,37], 7); // upper leg
-    line([46,37], [48,14], 7); // lower leg
+    rounded_line([30,46], [46,37], 7); // upper leg
+    rounded_line([46,37], [48,14], 7); // lower leg
 
     // back leg
-    line([28,50], [18,30], 7); //upper leg
-    line([17,30], [0,30], 7); // lower leg
+    rounded_line([28,50], [18,30], 7); //upper leg
+    rounded_line([17,30], [0,30], 7); // lower leg
 }
 
 module door() {

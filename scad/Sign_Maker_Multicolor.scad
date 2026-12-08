@@ -44,7 +44,7 @@ preset_icon_3 = "wheelchair"; // [exit, mens, womens, unisex, wheelchair, arrow_
 //        text1, text2, text3 ... (any number) = that text's Maori + braille + English + braille (order set by language_mode)
 //        maori1, maori2 ..., english1, english2 ... = just that one language + braille
 //        text          = same as text1 (likewise maori, english)
-//        space         = blank gap the width of icon_size
+//        space         = blank gap the width of default_icon_size
 // Icons are scaled so the icon itself is as tall as the text beside it (text + gap + braille).
 // Items in the same position in different rows (column 1, column 2 ...) all start at the same x.
 //        add +room to an icon to put the room number under it, e.g. exit+room
@@ -61,9 +61,9 @@ row_8 = "";
 // How rows line up with each other
 row_align = "center"; // [left, center, right]
 // Icon height (mm) - only used for rows with no text, and for "space"
-icon_size = 40; // [10:1:120]
+default_icon_size = 40; // [10:1:120]
 // Space between items in a row (mm)
-gap = 8; // [0:1:40]
+item_gap = 8; // [0:1:40]
 // Space between rows (mm)
 row_gap = 8; // [0:1:40]
 
@@ -71,27 +71,27 @@ row_gap = 8; // [0:1:40]
 // Font size - the sign grows with it
 text_size   = 8;   // [4:0.5:40]
 // Height the letters stick up (mm)
-text_height = 0.6; // [0.2:0.1:3]
+text_raise_height = 0.6; // [0.2:0.1:3]
 // Space between the text and its braille (mm)
-line_gap    = 8;   // [0:1:30]
+text_braille_gap    = 8;   // [0:1:30]
 
 /* [Sign] */
 // Plate thickness (mm)
-base_thick = 2;  // [1:0.5:10]
+plate_thickness = 2;  // [1:0.5:10]
 // Border around the content (mm)
 padding    = 10; // [0:1:40]
 // Rounded corner radius (mm)
-corner_r   = 10; // [0:1:40]
+plate_corner_radius   = 10; // [0:1:40]
 
 /* [Braille] */
 // Dot diameter (mm)
-dot_d  = 1.4; // [0.8:0.1:2.5]
+braille_dot_diameter  = 1.4; // [0.8:0.1:2.5]
 // Dot height (mm)
-dot_h  = 0.6; // [0.2:0.1:1.5]
+braille_dot_height  = 0.6; // [0.2:0.1:1.5]
 // Spacing between dots in a cell (mm)
-dot_sp = 2.4; // [1.5:0.1:4]
+braille_dot_spacing = 2.4; // [1.5:0.1:4]
 // Cell to cell spacing (mm)
-cell_w = 6.0; // [4:0.1:10]
+braille_cell_spacing = 6.0; // [4:0.1:10]
 
 /* [Hidden] */
 // Texts and rows beyond the 4 texts / 8 rows above (filled in by the Sign Designer app)
@@ -116,27 +116,27 @@ export_base = true;
 export_details = true;
 
 //string helpers 
-function join(l, i = 0) = [
-    if (i >= len(l)) ""
-    else str(l[i], join(l, i + 1))
+function join_strings(strings, index = 0) = [
+    if (index >= len(strings)) ""
+    else str(strings[index], join_strings(strings, index + 1))
 ][0];
-function substr(s, a, n) = [
-    if (n <= 0) ""
-    else join([for (k = [a : a + n - 1]) s[k]])
+function substring(source, start, length) = [
+    if (length <= 0) ""
+    else join_strings([for (index = [start : start + length - 1]) source[index]])
 ][0];
-function is_sep(c) = c == " " || c == ",";
-function split(s, i = 0, st = 0, acc = []) = [
-    if (i >= len(s)) [if (i > st) concat(acc, [substr(s, st, i - st)]) else acc][0]
-    else if (is_sep(s[i])) split(s, i + 1, i + 1, [if (i > st) concat(acc, [substr(s, st, i - st)]) else acc][0])
-    else split(s, i + 1, st, acc)
+function is_separator(character) = character == " " || character == ",";
+function split_items(source, index = 0, word_start = 0, results = []) = [
+    if (index >= len(source)) [if (index > word_start) concat(results, [substring(source, word_start, index - word_start)]) else results][0]
+    else if (is_separator(source[index])) split_items(source, index + 1, index + 1, [if (index > word_start) concat(results, [substring(source, word_start, index - word_start)]) else results][0])
+    else split_items(source, index + 1, word_start, results)
 ][0];
-function sumv(v, i = 0) = [
-    if (i >= len(v)) 0
-    else v[i] + sumv(v, i + 1)
+function sum_list(values, index = 0) = [
+    if (index >= len(values)) 0
+    else values[index] + sum_list(values, index + 1)
 ][0];
 
 //presets - lowkey rubbish
-rows_raw = [
+row_strings = [
     if (layout_preset == "icon_beside_text") [str(preset_icon_1, "+room text1"), "", "", ""]
     else if (layout_preset == "icons_room_over_text") [str(preset_icon_1, " ", preset_icon_2, " room"), "text1", "", ""]
     else if (layout_preset == "icon_room_over_english") [str(preset_icon_1, " room"), "english1", "", ""]
@@ -155,165 +155,165 @@ language_order = [
 english_texts = concat([english_text, english_text_2, english_text_3, english_text_4], extra_english_texts);
 maori_texts   = concat([maori_text,   maori_text_2,   maori_text_3,   maori_text_4],   extra_maori_texts);
 
-function lang_text(l, b = 1) = [
-    if (l == "english") english_texts[b - 1]
-    else maori_texts[b - 1]
+function get_language_text(language, text_number = 1) = [
+    if (language == "english") english_texts[text_number - 1]
+    else maori_texts[text_number - 1]
 ][0];
-function lang_w(l, b = 1, W = 1e9) = max(text_w_max(lang_text(l, b), W), len(braille_cells(lang_text(l, b))) * cell_w);
+function language_width(language, text_number = 1, max_width = 1e9) = max(widest_wrapped_line(get_language_text(language, text_number), max_width), len(braille_cells(get_language_text(language, text_number))) * braille_cell_spacing);
 
-pitch = block_h + line_gap;// distance between language blocks
+language_block_pitch = text_block_height + text_braille_gap;// distance between language blocks
 
-function langs_of(b) = [for (l = language_order) if (len(lang_text(l, b)) > 0) l];
-function text_w_of(b, W = 1e9) = [
-    if (len(langs_of(b)) > 0) max([for (l = langs_of(b)) lang_w(l, b, W)])
+function languages_in_text(text_number) = [for (language = language_order) if (len(get_language_text(language, text_number)) > 0) language];
+function text_item_width(text_number, max_width = 1e9) = [
+    if (len(languages_in_text(text_number)) > 0) max([for (language = languages_in_text(text_number)) language_width(language, text_number, max_width)])
     else 0
 ][0];
-function text_h_of(b, W = 1e9) = [
-    if (len(langs_of(b)) > 0) sumv([for (l = langs_of(b)) block_hn(lang_text(l, b), W)]) + (len(langs_of(b)) - 1) * line_gap
+function text_item_height(text_number, max_width = 1e9) = [
+    if (len(languages_in_text(text_number)) > 0) sum_list([for (language = languages_in_text(text_number)) wrapped_block_height(get_language_text(language, text_number), max_width)]) + (len(languages_in_text(text_number)) - 1) * text_braille_gap
     else 0
 ][0];
 
-room_w = max(text_w_est(room_number), len(braille_cells(room_number)) * cell_w);
+room_block_width = max(estimate_text_width(room_number), len(braille_cells(room_number)) * braille_cell_spacing);
 
 //parse rows into items 
 // an item is [name, with_room_under, text_number]
-function plus_at(t) = let(f = [for (k = [0 : len(t) - 1]) if (t[k] == "+") k]) [
-    if (len(f) > 0) f[0]
+function find_plus_index(token) = let(matches = [for (index = [0 : len(token) - 1]) if (token[index] == "+") index]) [
+    if (len(matches) > 0) matches[0]
     else -1
 ][0];
-function is_digit(c) = len(search(c, "0123456789")) > 0;
+function is_digit(character) = len(search(character, "0123456789")) > 0;
 // index where the trailing digits of nm start (len(nm) if there are none)
-function digits_start(nm, k) = [
-    if (k > 0 && is_digit(nm[k - 1])) digits_start(nm, k - 1)
-    else k
+function find_trailing_digits_start(name, index) = [
+    if (index > 0 && is_digit(name[index - 1])) find_trailing_digits_start(name, index - 1)
+    else index
 ][0];
-function str2num(s, i = 0, acc = 0) = [
-    if (i >= len(s)) acc
-    else str2num(s, i + 1, acc * 10 + search(s[i], "0123456789")[0])
+function string_to_number(digits, index = 0, total = 0) = [
+    if (index >= len(digits)) total
+    else string_to_number(digits, index + 1, total * 10 + search(digits[index], "0123456789")[0])
 ][0];
 
-function parse_item(t) =
-    let(p = plus_at(t),
-        nm = [if (p >= 0) substr(t, 0, p) else t][0],
-        suffix = [if (p >= 0) substr(t, p + 1, len(t) - p - 1) else ""][0],
-        L = len(nm),
-        ds = [if (L > 1) digits_start(nm, L) else L][0],
-        has_d = ds < L && ds > 0)
-    [[if (has_d) substr(nm, 0, ds) else nm][0],
+function parse_item(token) =
+    let(plus_index = find_plus_index(token),
+        name = [if (plus_index >= 0) substring(token, 0, plus_index) else token][0],
+        suffix = [if (plus_index >= 0) substring(token, plus_index + 1, len(token) - plus_index - 1) else ""][0],
+        name_length = len(name),
+        digit_start = [if (name_length > 1) find_trailing_digits_start(name, name_length) else name_length][0],
+        has_number = digit_start < name_length && digit_start > 0)
+    [[if (has_number) substring(name, 0, digit_start) else name][0],
      suffix == "room" && len(room_number) > 0,
-     [if (has_d) str2num(substr(nm, ds, L - ds)) else 1][0]];
+     [if (has_number) string_to_number(substring(name, digit_start, name_length - digit_start)) else 1][0]];
 
-function item_ok(it) = [
-    if (it[0] == "text") len(langs_of(it[2])) > 0
-    else if (it[0] == "maori") len(lang_text("maori", it[2])) > 0
-    else if (it[0] == "english") len(lang_text("english", it[2])) > 0
-    else if (it[0] == "room") len(room_number) > 0
+function item_has_content(item) = [
+    if (item[0] == "text") len(languages_in_text(item[2])) > 0
+    else if (item[0] == "maori") len(get_language_text("maori", item[2])) > 0
+    else if (item[0] == "english") len(get_language_text("english", item[2])) > 0
+    else if (item[0] == "room") len(room_number) > 0
     else true
 ][0];
 
-function parse_row(r) = [for (t = split(r)) let(it = parse_item(t)) if (item_ok(it)) it];
+function parse_row(row_string) = [for (token = split_items(row_string)) let(item = parse_item(token)) if (item_has_content(item)) item];
 
 // Item 4th value = width the item may use (only set when wrap_text is on): max length - borders - the other items in the row
-function wrap_row(pr) = [
-    if (!wrap_text) pr
-    else [for (i = [0 : len(pr) - 1])
-        concat(pr[i], [max(max_sign_len - 2 * padding - gap * (len(pr) - 1)
-            - sumv([for (j = [0 : len(pr) - 1]) if (j != i) iw(pr[j], row_icon_h(pr))]), 3 * text_size)])]
+function add_wrap_widths(row_items) = [
+    if (!wrap_text) row_items
+    else [for (index = [0 : len(row_items) - 1])
+        concat(row_items[index], [max(max_sign_len - 2 * padding - item_gap * (len(row_items) - 1)
+            - sum_list([for (other_index = [0 : len(row_items) - 1]) if (other_index != index) item_width(row_items[other_index], row_icon_height(row_items))]), 3 * text_size)])]
 ][0];
-function itw(it) = [
-    if (is_undef(it[3])) 1e9
-    else it[3]
+function item_max_width(item) = [
+    if (is_undef(item[3])) 1e9
+    else item[3]
 ][0];
 
-sign_rows = [for (r = rows_raw) let(pr = parse_row(r)) if (len(pr) > 0) wrap_row(pr)];
+sign_rows = [for (row_string = row_strings) let(row_items = parse_row(row_string)) if (len(row_items) > 0) add_wrap_widths(row_items)];
 
 //sizes 
-function is_lang(n) = n == "maori" || n == "english";
+function is_single_language(name) = name == "maori" || name == "english";
 
-function is_textual(it) = it[0] == "text" || is_lang(it[0]) || it[0] == "room";
-function textual_h(it) = [
-    if (it[0] == "text") text_h_of(it[2])
-    else block_h
+function is_text_item(item) = item[0] == "text" || is_single_language(item[0]) || item[0] == "room";
+function text_based_item_height(item) = [
+    if (item[0] == "text") text_item_height(item[2])
+    else text_block_height
 ][0];
 
 // Height of the icons in a row: the height of the row's text (text + gap + braille).
-// Rows with no text use icon_size.
-function row_icon_h(r) =
-    let(hs = [for (it = r) if (is_textual(it)) textual_h(it)])
+// Rows with no text use default_icon_size.
+function row_icon_height(row) =
+    let(text_heights = [for (item = row) if (is_text_item(item)) text_based_item_height(item)])
     [
-        if (len(hs) > 0) max(hs)
-        else icon_size
+        if (len(text_heights) > 0) max(text_heights)
+        else default_icon_size
     ][0];
 
 // Outline of an icon [xmin, ymin, xmax, ymax]; the whole 100 x 100 box if it has not been measured
-function icon_bb(name) =
-    let(f = [for (e = icon_bbox) if (e[0] == name) e])
+function icon_bounds(name) =
+    let(matches = [for (entry = icon_bbox) if (entry[0] == name) entry])
     [
-        if (len(f) > 0 && f[0][4] > f[0][2]) [f[0][1], f[0][2], f[0][3], f[0][4]]
+        if (len(matches) > 0 && matches[0][4] > matches[0][2]) [matches[0][1], matches[0][2], matches[0][3], matches[0][4]]
         else [-50, -50, 50, 50]
     ][0];
-function icon_w(name, hs) = let(b = icon_bb(name)) (b[2] - b[0]) * hs / (b[3] - b[1]);
+function icon_width(name, icon_h) = let(bounds = icon_bounds(name)) (bounds[2] - bounds[0]) * icon_h / (bounds[3] - bounds[1]);
 
 // hs = icon height for the row the item is in
-function iw(it, hs) = [
-    if (it[0] == "text") text_w_of(it[2], itw(it))
-    else if (is_lang(it[0])) lang_w(it[0], it[2], itw(it))
-    else if (it[0] == "room") room_w
-    else if (it[0] == "space") icon_size
-    else if (it[1]) max(icon_w(it[0], hs), room_w)
-    else icon_w(it[0], hs)
+function item_width(item, icon_h) = [
+    if (item[0] == "text") text_item_width(item[2], item_max_width(item))
+    else if (is_single_language(item[0])) language_width(item[0], item[2], item_max_width(item))
+    else if (item[0] == "room") room_block_width
+    else if (item[0] == "space") default_icon_size
+    else if (item[1]) max(icon_width(item[0], icon_h), room_block_width)
+    else icon_width(item[0], icon_h)
 ][0];
 
-function ih(it, hs) = [
-    if (it[0] == "text") text_h_of(it[2], itw(it))
-    else if (is_lang(it[0])) block_hn(lang_text(it[0], it[2]), itw(it))
-    else if (it[0] == "room") block_h
-    else if (it[0] == "space") 0
-    else if (it[1]) hs + gap + block_h
-    else hs
+function item_height(item, icon_h) = [
+    if (item[0] == "text") text_item_height(item[2], item_max_width(item))
+    else if (is_single_language(item[0])) wrapped_block_height(get_language_text(item[0], item[2]), item_max_width(item))
+    else if (item[0] == "room") text_block_height
+    else if (item[0] == "space") 0
+    else if (item[1]) icon_h + item_gap + text_block_height
+    else icon_h
 ][0];
 
-function row_h(r) = let(hs = row_icon_h(r)) max([for (it = r) ih(it, hs)]);
+function row_height(row) = let(icon_h = row_icon_height(row)) max([for (item = row) item_height(item, icon_h)]);
 
 // Columns: the item in position c of every row starts at the same x,
 // after the widest item of the columns before it.
-ncols = [
-    if (len(sign_rows) > 0) max([for (r = sign_rows) len(r)])
+column_count = [
+    if (len(sign_rows) > 0) max([for (row = sign_rows) len(row)])
     else 0
 ][0];
-col_ws = [
-    if (ncols > 0) [for (c = [0 : ncols - 1]) max([for (r = sign_rows) if (len(r) > c) iw(r[c], row_icon_h(r))])]
+column_widths = [
+    if (column_count > 0) [for (column = [0 : column_count - 1]) max([for (row = sign_rows) if (len(row) > column) item_width(row[column], row_icon_height(row))])]
     else []
 ][0];
 
-function item_x(r, i) = [
-    if (i == 0) 0
-    else sumv([for (j = [0 : i - 1]) col_ws[j]]) + gap * i
+function item_x_offset(row, index) = [
+    if (index == 0) 0
+    else sum_list([for (previous = [0 : index - 1]) column_widths[previous]]) + item_gap * index
 ][0];
-function row_w(r) = item_x(r, len(r) - 1) + iw(r[len(r) - 1], row_icon_h(r));
+function row_width(row) = item_x_offset(row, len(row) - 1) + item_width(row[len(row) - 1], row_icon_height(row));
 
-stack_w = [
-    if (len(sign_rows) > 0) max([for (r = sign_rows) row_w(r)])
+content_width = [
+    if (len(sign_rows) > 0) max([for (row = sign_rows) row_width(row)])
     else 0
 ][0];
-stack_h = [
-    if (len(sign_rows) > 0) sumv([for (r = sign_rows) row_h(r)]) + row_gap * (len(sign_rows) - 1)
+content_height = [
+    if (len(sign_rows) > 0) sum_list([for (row = sign_rows) row_height(row)]) + row_gap * (len(sign_rows) - 1)
     else 0
 ][0];
 
-sw = stack_w + padding * 2;// sign width
-sh = stack_h + padding * 2;// sign height
+sign_width = content_width + padding * 2;// sign width
+sign_height = content_height + padding * 2;// sign height
 
 //positions 
-function row_bottom(k) =
-    sh - padding
-    - [if (k == 0) 0 else sumv([for (j = [0 : k - 1]) row_h(sign_rows[j])]) + k * row_gap][0]
-    - row_h(sign_rows[k]);
+function row_bottom_y(row_index) =
+    sign_height - padding
+    - [if (row_index == 0) 0 else sum_list([for (previous = [0 : row_index - 1]) row_height(sign_rows[previous])]) + row_index * row_gap][0]
+    - row_height(sign_rows[row_index]);
 
-function row_x(k) = [
+function row_left_x(row_index) = [
     if (row_align == "left") padding
-    else if (row_align == "right") padding + stack_w - row_w(sign_rows[k])
-    else padding + (stack_w - row_w(sign_rows[k])) / 2
+    else if (row_align == "right") padding + content_width - row_width(sign_rows[row_index])
+    else padding + (content_width - row_width(sign_rows[row_index])) / 2
 ][0];
 
 //pieces 
@@ -332,41 +332,41 @@ module icon_2d(name) {
 }
 
 // Both languages + braille of text number b, lower-left corner at 0,0, left aligned
-module text_block(b, W = 1e9) {
-    ls = langs_of(b);
+module draw_text_block(text_number, max_width = 1e9) {
+    languages = languages_in_text(text_number);
     translate([-padding, -padding])
-        for (i = [0 : len(ls) - 1])
-            language_block(lang_text(ls[i], b),
-                padding + sumv([for (j = [0 : len(ls) - 1]) if (j > i) block_hn(lang_text(ls[j], b), W) + line_gap]), W);
+        for (index = [0 : len(languages) - 1])
+            draw_language_block(get_language_text(languages[index], text_number),
+                padding + sum_list([for (below = [0 : len(languages) - 1]) if (below > index) wrapped_block_height(get_language_text(languages[below], text_number), max_width) + text_braille_gap]), max_width);
 }
 
 // One string + its braille, lower-left corner at 0,0
-module single_block(s, W = 1e9) {
+module draw_single_block(content, max_width = 1e9) {
     translate([-padding, -padding])
-        language_block(s, padding, W);
+        draw_language_block(content, padding, max_width);
 }
 
 // Draw an icon so its outline is h tall with its lower-left corner at x, y
-module icon_at(name, x, y, h) {
-    bb = icon_bb(name);
-    s = h / (bb[3] - bb[1]);
-    translate([x - bb[0] * s, y - bb[1] * s, 0])
+module draw_icon_at(name, x, y, target_height) {
+    bounds = icon_bounds(name);
+    scale_factor = target_height / (bounds[3] - bounds[1]);
+    translate([x - bounds[0] * scale_factor, y - bounds[1] * scale_factor, 0])
         linear_extrude(icon_height)
-            scale(s) icon_2d(name);
+            scale(scale_factor) icon_2d(name);
 }
 
 // Draw one item with its lower-left corner at 0,0
-module draw_item(it, hs) {
-    w = iw(it, hs);
-    if      (it[0] == "text")    text_block(it[2], itw(it));
-    else if (is_lang(it[0]))     single_block(lang_text(it[0], it[2]), itw(it));
-    else if (it[0] == "room")    single_block(room_number);
-    else if (it[0] == "space")   { }
-    else if (it[1]) {
-        icon_at(it[0], (w - icon_w(it[0], hs)) / 2, block_h + gap, hs);
-        translate([(w - room_w) / 2, 0, 0]) single_block(room_number);
+module draw_item(item, icon_h) {
+    width = item_width(item, icon_h);
+    if      (item[0] == "text")    draw_text_block(item[2], item_max_width(item));
+    else if (is_single_language(item[0]))     draw_single_block(get_language_text(item[0], item[2]), item_max_width(item));
+    else if (item[0] == "room")    draw_single_block(room_number);
+    else if (item[0] == "space")   { }
+    else if (item[1]) {
+        draw_icon_at(item[0], (width - icon_width(item[0], icon_h)) / 2, text_block_height + item_gap, icon_h);
+        translate([(width - room_block_width) / 2, 0, 0]) draw_single_block(room_number);
     }
-    else icon_at(it[0], 0, 0, hs);
+    else draw_icon_at(item[0], 0, 0, icon_h);
 }
 
 //Multi part sign export
@@ -375,21 +375,21 @@ module draw_item(it, hs) {
 // Object 1: backing plate
 if (export_base && len(sign_rows) > 0)
     color("blue")
-        rounded_plate(sw, sh, base_thick, corner_r);
+        rounded_plate(sign_width, sign_height, plate_thickness, plate_corner_radius);
 
 // Object 2: raised text, icons and Braille
 if (export_details && len(sign_rows) > 0)
     color("white")
-        translate([0, 0, base_thick])
+        translate([0, 0, plate_thickness])
             union()
-                for (k = [0 : len(sign_rows) - 1])
-                    for (i = [0 : len(sign_rows[k]) - 1]) {
-                        it = sign_rows[k][i];
-                        hs = row_icon_h(sign_rows[k]);
+                for (row_index = [0 : len(sign_rows) - 1])
+                    for (item_index = [0 : len(sign_rows[row_index]) - 1]) {
+                        item = sign_rows[row_index][item_index];
+                        icon_h = row_icon_height(sign_rows[row_index]);
                         translate([
-                            row_x(k) + item_x(sign_rows[k], i),
-                            row_bottom(k) + (row_h(sign_rows[k]) - ih(it, hs)) / 2,
+                            row_left_x(row_index) + item_x_offset(sign_rows[row_index], item_index),
+                            row_bottom_y(row_index) + (row_height(sign_rows[row_index]) - item_height(item, icon_h)) / 2,
                             0
                         ])
-                            draw_item(it, hs);
+                            draw_item(item, icon_h);
                     }

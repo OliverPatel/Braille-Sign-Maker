@@ -1,6 +1,3 @@
-
-//braille map/key
-
 LOWERCASE_LETTERS = "abcdefghijklmnopqrstuvwxyz";
 LETTER_DOTS = [
   [1],//a
