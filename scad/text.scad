@@ -42,24 +42,11 @@ module rounded_plate(width, height, thickness, corner_radius) {
                     translate([x, y]) circle(r = safe_radius);
 }
 
-//Text width estimate (scales with text_size; width table is Arial/Liberation Sans advance widths)
-MEASURED_CHARACTERS = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-'():;_";
-CHARACTER_WIDTHS = [278,
-  556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,
-  667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,
-  556,556,556,556,556,556,556,556,556,556,
-  278,278,333,191,333,333,278,278,556];
-em_scale_factor = 1.4;   // OpenSCAD text size -> em height
-
-function character_width(character) = let(matches = search(character, MEASURED_CHARACTERS)) [
-    if (len(matches) > 0) CHARACTER_WIDTHS[matches[0]]
-    else 600
-][0];
-function string_width_units(content) = [
-    if (len(content) == 0) 0
-    else [for (index = [0 : len(content) - 1]) character_width(content[index])] * [for (index = [0 : len(content) - 1]) 1]
-][0];
-function estimate_text_width(content) = string_width_units(content) / 1000 * text_size * em_scale_factor;
+//Text width measured from the chosen font (needs textmetrics: OpenSCAD 2021.01 does not have it)
+function estimate_text_width(content) =
+    len(content) == 0 ? 0 :
+    let(metrics = textmetrics(content, size = text_size, font = text_font))
+    metrics.position.x + metrics.size.x;
 
 braille_height = 2 * braille_dot_spacing + braille_dot_diameter;
 text_block_height   = text_size + text_braille_gap + braille_height;
