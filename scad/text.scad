@@ -41,8 +41,14 @@ CHAR_W = [278,
   278,278,333,191,333,333,278,278,556];
 em_factor = 1.4;   // OpenSCAD text size -> em height
 
-function char_w(c) = let(i = search(c, CHAR_CHARS)) len(i) > 0 ? CHAR_W[i[0]] : 600;
-function str_w(s) = len(s) == 0 ? 0 : [for (i = [0 : len(s) - 1]) char_w(s[i])] * [for (i = [0 : len(s) - 1]) 1];
+function char_w(c) = let(i = search(c, CHAR_CHARS)) [
+    if (len(i) > 0) CHAR_W[i[0]]
+    else 600
+][0];
+function str_w(s) = [
+    if (len(s) == 0) 0
+    else [for (i = [0 : len(s) - 1]) char_w(s[i])] * [for (i = [0 : len(s) - 1]) 1]
+][0];
 function text_w_est(s) = str_w(s) / 1000 * text_size * em_factor;
 
 braille_h = 2 * dot_sp + dot_d;
@@ -50,16 +56,21 @@ block_h   = text_size + line_gap + braille_h;
 
 // ---- text wrap (only does anything when W is smaller than the text; W = 1e9 means no limit) ----
 lp = text_size * 1.3;   // distance between wrapped text lines
-function wsplit(s, i = 0, st = 0, acc = []) =
-    i >= len(s) ? (i > st ? concat(acc, [substr(s, st, i - st)]) : acc)
-    : s[i] == " " ? wsplit(s, i + 1, i + 1, i > st ? concat(acc, [substr(s, st, i - st)]) : acc)
-    : wsplit(s, i + 1, st, acc);
-function wrap_go(w, W, i = 0, cur = "", acc = []) =
-    i >= len(w) ? concat(acc, [cur])
-    : cur == "" ? wrap_go(w, W, i + 1, w[i], acc)
-    : text_w_est(str(cur, " ", w[i])) <= W ? wrap_go(w, W, i + 1, str(cur, " ", w[i]), acc)
-    : wrap_go(w, W, i + 1, w[i], concat(acc, [cur]));
-function wrap_lines(s, W) = W >= 1e8 || len(wsplit(s)) == 0 ? [s] : wrap_go(wsplit(s), W);
+function wsplit(s, i = 0, st = 0, acc = []) = [
+    if (i >= len(s)) [if (i > st) concat(acc, [substr(s, st, i - st)]) else acc][0]
+    else if (s[i] == " ") wsplit(s, i + 1, i + 1, [if (i > st) concat(acc, [substr(s, st, i - st)]) else acc][0])
+    else wsplit(s, i + 1, st, acc)
+][0];
+function wrap_go(w, W, i = 0, cur = "", acc = []) = [
+    if (i >= len(w)) concat(acc, [cur])
+    else if (cur == "") wrap_go(w, W, i + 1, w[i], acc)
+    else if (text_w_est(str(cur, " ", w[i])) <= W) wrap_go(w, W, i + 1, str(cur, " ", w[i]), acc)
+    else wrap_go(w, W, i + 1, w[i], concat(acc, [cur]))
+][0];
+function wrap_lines(s, W) = [
+    if (W >= 1e8 || len(wsplit(s)) == 0) [s]
+    else wrap_go(wsplit(s), W)
+][0];
 function text_w_max(s, W) = max([for (l = wrap_lines(s, W)) text_w_est(l)]);
 function block_hn(s, W) = block_h + (len(wrap_lines(s, W)) - 1) * lp;   // height of a wrapped block
 
