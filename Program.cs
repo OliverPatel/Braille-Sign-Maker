@@ -43,7 +43,7 @@ static class Program
     // Starts the Avalonia desktop app.
     [STAThread]
     public static void Main(string[] args) =>
-        AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
+        AppBuilder.Configure<App>().UsePlatformDetect().UseWayland().StartWithClassicDesktopLifetime(args);
 }
 
 // Interactive 3D preview. A small software renderer (z-buffer + flat shading) so the raised
