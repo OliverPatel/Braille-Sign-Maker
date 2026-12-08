@@ -17,7 +17,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
-using Avalonia.Rendering.Composition.Animations;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
@@ -784,6 +783,7 @@ class MainWindow : Window
         "Arrow left",
         "Arrow right",
     };
+
     // N = variable name in the .scad file (must match it), L = label shown in the app,
     static readonly (string N, string L, string D, double Min)[] Fields =
     {
@@ -817,47 +817,12 @@ if (len(sign_rows) > 0)
           draw_item(item, icon_h);
       }";
 
-
-
-
-    // N = variable name in the .scad file (do not change), L = label shown in the app,
-//     static readonly (string N, string L, string D, double Min)[] Fields =
-//     {
-//         ("icon_size", "Icon height", "40", 10),
-//         ("gap", "Space between items", "8", 0),
-//         ("row_gap", "Space between rows", "8", 0),
-//         ("text_size", "Text size", "15", 4),
-//         ("text_height", "Raised text height", "0.6", 0.2),
-//         ("line_gap", "Text to braille gap", "8", 0),
-//         ("base_thick", "Base thickness", "2", 1),
-//         ("padding", "Border around content", "10", 0),
-//         ("corner_r", "Corner radius", "4", 0),
-//         ("dot_d", "Braille dot diameter", "1.4", 0.8),
-//         ("dot_h", "Braille dot height", "0.6", 0.2),
-//         ("dot_sp", "Braille dot spacing", "2.4", 1.5),
-//         ("cell_w", "Braille cell spacing", "6.0", 4),
-//         ("max_sign_len", "Max sign length", "inf", 10),
-//         ("max_sign_wid", "Max sign width", "inf", 10),
-//     };
-//     const string BaseGeo = "if (len(sign_rows) > 0) rounded_plate(sw, sh, base_thick, corner_r);";
-//     const string DetailGeo =
-//         @"
-// if (len(sign_rows) > 0)
-//   translate([0, 0, base_thick]) union()
-//     for (k = [0 : len(sign_rows) - 1])
-//       for (i = [0 : len(sign_rows[k]) - 1]) {
-//         it = sign_rows[k][i];
-//         hs = row_icon_h(sign_rows[k]);
-//         translate([row_x(k) + item_x(sign_rows[k], i),
-//                    row_bottom(k) + (row_h(sign_rows[k]) - ih(it, hs)) / 2, 0])
-//           draw_item(it, hs);
-//       }";
-
     class Item
     {
         public string Kind;
         public string Text = "";
         public int Icon;
+        public bool BrailleOnly; // eye toggle: show only the braille
     }
 
     record State(List<List<Item>> Rows, int Align, string[] Nums, string Font, string FontStyle);
@@ -936,7 +901,22 @@ if (len(sign_rows) > 0)
             Minimum = 10,
             Maximum = 24,
             Value = 14,
+            Width = 200, // fixed, so it does not resize while the font changes
         };
+        // Follow the mouse while the button is held down.
+        size.AddHandler(
+            Avalonia.Input.InputElement.PointerMovedEvent,
+            (object _, Avalonia.Input.PointerEventArgs e) =>
+            {
+                var p = e.GetCurrentPoint(size);
+                if (!p.Properties.IsLeftButtonPressed)
+                    return;
+                var t = Math.Clamp((p.Position.X - 10) / (size.Bounds.Width - 20), 0, 1);
+                size.Value = size.Minimum + t * (size.Maximum - size.Minimum);
+            },
+            Avalonia.Interactivity.RoutingStrategies.Tunnel,
+            true
+        );
         size.PropertyChanged += (_, e) =>
         {
             if (e.Property != RangeBase.ValueProperty)
@@ -1353,7 +1333,20 @@ if (len(sign_rows) > 0)
                         it.Text = tb.Text + "";
                         Schedule();
                     };
-                    editor = tb;
+                    var eye = new ToggleButton
+                    {
+                        Content = "\U0001F441",
+                        IsChecked = it.BrailleOnly,
+                        Margin = new Thickness(4, 0, 0, 0),
+                        [DockPanel.DockProperty] = Dock.Right,
+                    };
+                    ToolTip.SetTip(eye, "Braille only");
+                    eye.IsCheckedChanged += (_, _) =>
+                    {
+                        it.BrailleOnly = eye.IsChecked == true;
+                        Schedule();
+                    };
+                    editor = new DockPanel { Children = { eye, tb } };
                 }
                 else if (it.Kind == "icon")
                 {
@@ -1640,7 +1633,7 @@ if (len(sign_rows) > 0)
                 else if (it.Text.Trim() != "")
                 {
                     en.Add(it.Text.Trim());
-                    toks.Add("text" + en.Count);
+                    toks.Add((it.BrailleOnly ? "braille" : "text") + en.Count);
                 }
             if (toks.Count > 0)
                 rowList.Add(string.Join(' ', toks));
@@ -1648,7 +1641,7 @@ if (len(sign_rows) > 0)
         D("language_mode", J("english_only"));
         var family = fontBox.SelectedItem as string ?? DefaultFont;
         var style = (fontStyle.Text + "").Trim();
-        D("text_font", J(style == "" ? family : $"{family}:style={style}"));
+        D("text_font", J(style == "" || family != DefaultFont ? family : $"{family}:style={style}"));
         D("row_align", J((string)align.SelectedItem));
         D("wrap_text", wrap.IsChecked == true ? "true" : "false");
         for (int i = 0; i < 4; i++)
@@ -1674,15 +1667,9 @@ if (len(sign_rows) > 0)
                 throw new Exception($"{f.L}: enter a valid number.");
             if (n < f.Min)
                 throw new Exception($"{f.L}: must be at least {f.Min}.");
-
             D(f.N, n.ToString("G", Inv));
             if (f.N == "text_raise_height")
                 D("icon_t", n.ToString("G", Inv));
-
-
-            // D(f.N, n.ToString("G", Inv));
-            // if (f.N == "text_height")
-            //     D("icon_t", n.ToString("G", Inv));
         }
         return d;
     }

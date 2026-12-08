@@ -45,6 +45,7 @@ preset_icon_3 = "wheelchair"; // [exit, mens, womens, unisex, wheelchair, arrow_
 //        maori1, maori2 ..., english1, english2 ... = just that one language + braille
 //        text          = same as text1 (likewise maori, english)
 //        space         = blank gap the width of default_icon_size
+//        braille1, braille2 ... = only the braille of that text
 // Icons are scaled so the icon itself is as tall as the text beside it (text + gap + braille).
 // Items in the same position in different rows (column 1, column 2 ...) all start at the same x.
 //        add +room to an icon to put the room number under it, e.g. exit+room
@@ -68,6 +69,8 @@ item_gap = 8; // [0:1:40]
 row_gap = 8; // [0:1:40]
 
 /* [Text Format] */
+// Font used for the raised text
+text_font = "wickliffe sans:style=Medium";
 // Font size - the sign grows with it
 text_size   = 8;   // [4:0.5:40]
 // Height the letters stick up (mm)
@@ -204,7 +207,7 @@ function parse_item(token) =
      [if (has_number) string_to_number(substring(name, digit_start, name_length - digit_start)) else 1][0]];
 
 function item_has_content(item) = [
-    if (item[0] == "text") len(languages_in_text(item[2])) > 0
+    if (item[0] == "text" || item[0] == "braille") len(languages_in_text(item[2])) > 0
     else if (item[0] == "maori") len(get_language_text("maori", item[2])) > 0
     else if (item[0] == "english") len(get_language_text("english", item[2])) > 0
     else if (item[0] == "room") len(room_number) > 0
@@ -230,9 +233,9 @@ sign_rows = [for (row_string = row_strings) let(row_items = parse_row(row_string
 //sizes 
 function is_single_language(name) = name == "maori" || name == "english";
 
-function is_text_item(item) = item[0] == "text" || is_single_language(item[0]) || item[0] == "room";
+function is_text_item(item) = item[0] == "text" || item[0] == "braille" || is_single_language(item[0]) || item[0] == "room";
 function text_based_item_height(item) = [
-    if (item[0] == "text") text_item_height(item[2])
+    if (item[0] == "text" || item[0] == "braille") text_item_height(item[2])
     else text_block_height
 ][0];
 
@@ -255,8 +258,14 @@ function icon_bounds(name) =
 function icon_width(name, icon_h) = let(bounds = icon_bounds(name)) (bounds[2] - bounds[0]) * icon_h / (bounds[3] - bounds[1]);
 
 // hs = icon height for the row the item is in
+function braille_only_width(n) =
+    max([for (language = languages_in_text(n)) len(braille_cells(get_language_text(language, n)))]) * braille_cell_spacing;
+function braille_only_height(n) =
+    len(languages_in_text(n)) * (braille_height + text_braille_gap) - text_braille_gap;
+
 function item_width(item, icon_h) = [
-    if (item[0] == "text") text_item_width(item[2], item_max_width(item))
+    if (item[0] == "braille") braille_only_width(item[2])
+    else if (item[0] == "text") text_item_width(item[2], item_max_width(item))
     else if (is_single_language(item[0])) language_width(item[0], item[2], item_max_width(item))
     else if (item[0] == "room") room_block_width
     else if (item[0] == "space") default_icon_size
@@ -265,7 +274,8 @@ function item_width(item, icon_h) = [
 ][0];
 
 function item_height(item, icon_h) = [
-    if (item[0] == "text") text_item_height(item[2], item_max_width(item))
+    if (item[0] == "braille") braille_only_height(item[2])
+    else if (item[0] == "text") text_item_height(item[2], item_max_width(item))
     else if (is_single_language(item[0])) wrapped_block_height(get_language_text(item[0], item[2]), item_max_width(item))
     else if (item[0] == "room") text_block_height
     else if (item[0] == "space") 0
@@ -356,9 +366,18 @@ module draw_icon_at(name, x, y, target_height) {
 }
 
 // Draw one item with its lower-left corner at 0,0
+module draw_braille_only(n) {
+    languages = languages_in_text(n);
+    for (index = [0 : len(languages) - 1])
+        translate([braille_dot_diameter / 2,
+                   braille_dot_diameter / 2 + (len(languages) - 1 - index) * (braille_height + text_braille_gap), 0])
+            draw_braille_line(get_language_text(languages[index], n));
+}
+
 module draw_item(item, icon_h) {
     width = item_width(item, icon_h);
-    if      (item[0] == "text")    draw_text_block(item[2], item_max_width(item));
+    if      (item[0] == "braille") draw_braille_only(item[2]);
+    else if (item[0] == "text")    draw_text_block(item[2], item_max_width(item));
     else if (is_single_language(item[0]))     draw_single_block(get_language_text(item[0], item[2]), item_max_width(item));
     else if (item[0] == "room")    draw_single_block(room_number);
     else if (item[0] == "space")   { }

@@ -10,14 +10,24 @@ function dot_x_offset(dot_number) =
 
 function dot_position(dot_number) = [ dot_x_offset(dot_number), (2 - ((dot_number - 1) % 3)) * braille_dot_spacing ];
 
+// Dome only: flat side sits on the plate, nothing goes below it
+module braille_dot() {
+    radius = braille_dot_diameter / 2;
+    scale([1, 1, braille_dot_height / radius])
+        rotate_extrude()
+            intersection() {
+                circle(r = radius);
+                square([radius, radius]);
+            }
+}
+
 module draw_braille_line(content) {
     cells = braille_cells(content);
     if (len(cells) > 0) {
         for (cell_index = [0 : len(cells) - 1])
             for (dot_number = cells[cell_index])
                 translate([cell_index * braille_cell_spacing + dot_position(dot_number)[0], dot_position(dot_number)[1], 0])
-                    scale([1, 1, braille_dot_height / (braille_dot_diameter / 2)])
-                        sphere(d = braille_dot_diameter);
+                    braille_dot();
     }
 }
 
@@ -80,7 +90,7 @@ module draw_language_block(content, bottom_y, max_width = 1e9) {
         lines = wrap_lines(content, max_width);
         for (line_index = [0 : len(lines) - 1])
             translate([padding, bottom_y + braille_height + text_braille_gap + (len(lines) - 1 - line_index) * wrapped_line_spacing, 0])
-                linear_extrude(text_raise_height) text(lines[line_index], size = text_size, font = "wickliffe sans:style=Medium");
+                linear_extrude(text_raise_height) text(lines[line_index], size = text_size, font = text_font);
 
         translate([padding + braille_dot_diameter / 2, bottom_y + braille_dot_diameter / 2, 0])
             draw_braille_line(content);
