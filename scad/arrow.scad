@@ -1,21 +1,10 @@
-sign_size = 80;//sign width/height mm
-base_thickness = 3;//thickness mm
-icon_height  = 0.6;    // raised icon height mm
-icon_size = 0.75;// icon scale inside the sign (0-1)
+include <shapes.scad> 
 
 $fn = 48;
 
 standalone = true;
 
 direction = "down";
-
-module rr() { offset(r=8) square(84, center=true); }
-
-module plaque() {
-    color("#1f4e9c") linear_extrude(base_thickness) rr();
-    color("white") translate([0,0,base_thickness]) linear_extrude(icon_height*0.5)
-        difference() { rr(); offset(delta=-3) rr(); }
-}
 
 // Arrow pointing up
 module arrow_up() {
