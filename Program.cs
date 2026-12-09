@@ -849,6 +849,8 @@ if (len(sign_rows) > 0)
     };
     readonly StackPanel rowsPanel = new() { Spacing = 16 };
     readonly ToggleSwitch wrap = new() { Content = "Wrap text"};
+    // should probs be 
+    //readonly ToggleSwitch wrap = new() { Content = "Wrap text", IsChecked = true };
     readonly ComboBox align = new()
     {
         ItemsSource = new[] { "left", "center", "right" },
@@ -860,7 +862,6 @@ if (len(sign_rows) > 0)
     readonly TextBox fontStyle = new()
     {
         Text = DefaultFontStyle,
-        Watermark = "e.g. Bold, Italic (optional)",
     };
     readonly Dictionary<string, TextBox> nums = new();
     readonly TextBlock status = new()
@@ -1327,7 +1328,7 @@ if (len(sign_rows) > 0)
                 Control editor;
                 if (it.Kind == "text")
                 {
-                    var tb = new TextBox { Text = it.Text, Watermark = "Text" };
+                    var tb = new TextBox { Text = it.Text,};
                     tb.TextChanged += (_, _) =>
                     {
                         it.Text = tb.Text + "";
