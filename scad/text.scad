@@ -31,16 +31,16 @@ module draw_braille_line(content) {
     }
 }
 
+
+
 module rounded_plate(width, height, thickness, corner_radius) {
-    safe_radius = min(corner_radius, min(width, height) / 2);   // stop radius exceeding half the plate
-    if (safe_radius <= 0)
-        cube([width, height, thickness]);
-    else
-        linear_extrude(thickness)
-            hull()
-                for (x = [safe_radius, width - safe_radius], y = [safe_radius, height - safe_radius])
-                    translate([x, y]) circle(r = safe_radius);
+    safe_radius = max(0, min(corner_radius, min(width, height) / 2 - 0.01));
+    linear_extrude(thickness)
+        offset(r = safe_radius)
+            translate([safe_radius, safe_radius])
+                square([width - 2 * safe_radius, height - 2 * safe_radius]);
 }
+
 
 //Text width measured from the chosen font (needs textmetrics: OpenSCAD 2021.01 does not have it)
 function estimate_text_width(content) =
