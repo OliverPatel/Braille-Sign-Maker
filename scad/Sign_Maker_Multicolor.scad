@@ -61,6 +61,8 @@ row_8 = "";
 
 // How rows line up with each other
 row_align = "center"; // [left, center, right]
+// Pin icons at the end of a row to the right edge of the sign, instead of giving them their own column
+icons_right = false;
 // Icon height (mm) - only used for rows with no text, and for "space"
 default_icon_size = 40; // [10:1:120]
 // Space between items in a row (mm)
@@ -285,27 +287,51 @@ function item_height(item, icon_h) = [
 
 function row_height(row) = let(icon_h = row_icon_height(row)) max([for (item = row) item_height(item, icon_h)]);
 
+// Icons at the end of a row can be pinned to the right edge (icons_right)
+function is_icon_item(item) = !is_text_item(item) && item[0] != "space";
+// index of the first pinned item in a row (len(row) if none are pinned)
+function pin_start(row, index = undef) =
+    let(i = is_undef(index) ? len(row) : index)
+    icons_right && i > 0 && is_icon_item(row[i - 1]) ? pin_start(row, i - 1) : i;
+
 // Columns: the item in position c of every row starts at the same x,
-// after the widest item of the columns before it.
+// after the widest item of the columns before it. Pinned icons are not part of any column.
 column_count = [
-    if (len(sign_rows) > 0) max([for (row = sign_rows) len(row)])
+    if (len(sign_rows) > 0) max([for (row = sign_rows) pin_start(row)])
     else 0
 ][0];
 column_widths = [
-    if (column_count > 0) [for (column = [0 : column_count - 1]) max([for (row = sign_rows) if (len(row) > column) item_width(row[column], row_icon_height(row))])]
+    if (column_count > 0) [for (column = [0 : column_count - 1]) max([for (row = sign_rows) if (pin_start(row) > column) item_width(row[column], row_icon_height(row))])]
     else []
 ][0];
 
-function item_x_offset(row, index) = [
+function column_x(index) = [
     if (index == 0) 0
     else sum_list([for (previous = [0 : index - 1]) column_widths[previous]]) + item_gap * index
 ][0];
-function row_width(row) = item_x_offset(row, len(row) - 1) + item_width(row[len(row) - 1], row_icon_height(row));
+// width of the items that are in columns
+function body_width(row) = let(n = pin_start(row))
+    n == 0 ? 0 : column_x(n - 1) + item_width(row[n - 1], row_icon_height(row));
+// width of the pinned items from position "from" to the end of the row
+function pinned_width(row, from) =
+    from >= len(row) ? 0
+    : sum_list([for (i = [from : len(row) - 1]) item_width(row[i], row_icon_height(row))]) + item_gap * (len(row) - 1 - from);
+function row_width(row) = let(body = body_width(row), pinned = pinned_width(row, pin_start(row)))
+    body + pinned + (body > 0 && pinned > 0 ? item_gap : 0);
 
 content_width = [
     if (len(sign_rows) > 0) max([for (row = sign_rows) row_width(row)])
     else 0
 ][0];
+
+// where a row's column items start, measured from the left padding
+function row_start(row) = let(spare = content_width - row_width(row))
+    pin_start(row) == 0 || row_align == "left" ? 0
+    : row_align == "right" ? spare
+    : spare / 2;
+function item_x_offset(row, index) =
+    index < pin_start(row) ? column_x(index)
+    : content_width - pinned_width(row, index) - row_start(row);
 content_height = [
     if (len(sign_rows) > 0) sum_list([for (row = sign_rows) row_height(row)]) + row_gap * (len(sign_rows) - 1)
     else 0
@@ -320,11 +346,7 @@ function row_bottom_y(row_index) =
     - [if (row_index == 0) 0 else sum_list([for (previous = [0 : row_index - 1]) row_height(sign_rows[previous])]) + row_index * row_gap][0]
     - row_height(sign_rows[row_index]);
 
-function row_left_x(row_index) = [
-    if (row_align == "left") padding
-    else if (row_align == "right") padding + content_width - row_width(sign_rows[row_index])
-    else padding + (content_width - row_width(sign_rows[row_index])) / 2
-][0];
+function row_left_x(row_index) = padding + row_start(sign_rows[row_index]);
 
 //pieces 
 // Icons are drawn inside a 100 x 100 box centred on 0,0 (only used to measure them)

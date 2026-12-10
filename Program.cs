@@ -851,6 +851,7 @@ if (len(sign_rows) > 0)
     readonly ToggleSwitch wrap = new() { Content = "Wrap text"};
     // should probs be 
     //readonly ToggleSwitch wrap = new() { Content = "Wrap text", IsChecked = true };
+    readonly ToggleSwitch iconsRight = new() { Content = "Icons on right edge" };
     readonly ComboBox align = new()
     {
         ItemsSource = new[] { "left", "center", "right" },
@@ -895,6 +896,7 @@ if (len(sign_rows) > 0)
                 Application.Current.RequestedThemeVariant = ThemeVariant.Light;
         };
         wrap.IsCheckedChanged += (_, _) => Schedule();
+        iconsRight.IsCheckedChanged += (_, _) => Schedule();
         var grid = new ToggleSwitch { Content = "Show grid", IsChecked = false };
         grid.IsCheckedChanged += (_, _) => view.ShowGrid = grid.IsChecked == true;
         var size = new Slider
@@ -1009,6 +1011,7 @@ if (len(sign_rows) > 0)
                                     dark,
                                     grid,
                                     wrap,
+                                    iconsRight,
                                     new TextBlock { Text = "Font size" },
                                     size,
                                 },
@@ -1645,6 +1648,7 @@ if (len(sign_rows) > 0)
         D("text_font", J(style == "" || family != DefaultFont ? family : $"{family}:style={style}"));
         D("row_align", J((string)align.SelectedItem));
         D("wrap_text", wrap.IsChecked == true ? "true" : "false");
+        D("icons_right", iconsRight.IsChecked == true ? "true" : "false");
         for (int i = 0; i < 4; i++)
         {
             var name = "english_text";
