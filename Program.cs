@@ -793,15 +793,15 @@ class MainWindow : Window
         ("text_size", "Text size", "15", 4),
         ("text_raise_height", "Raised text height", "0.6", 0.2),
         ("text_braille_gap", "Text to braille gap", "8", 0),
-        ("plate_thickness", "Base thickness", "2", 1),
+        ("plate_thickness", "Base thickness", "1", 1),
         ("padding", "Border around content", "10", 0),
         ("plate_corner_radius", "Corner radius", "4", 0),
-        ("braille_dot_diameter", "Braille dot diameter", "1.4", 0.8),
-        ("braille_dot_height", "Braille dot height", "0.6", 0.2),
+        ("braille_dot_diameter", "Braille dot diameter", "1.0", 0.8),
+        ("braille_dot_height", "Braille dot height", "0.5", 0.2),
         ("braille_dot_spacing", "Braille dot spacing", "2.4", 1.5),
         ("braille_cell_spacing", "Braille cell spacing", "6.0", 4),
-        ("max_sign_len", "Max sign length", "inf", 10),
-        ("max_sign_wid", "Max sign width", "inf", 10),
+        ("max_sign_len", "Max sign length", "256", 10),
+        ("max_sign_wid", "Max sign width", "256", 10),
     };
     const string BaseGeo = "if (len(sign_rows) > 0) rounded_plate(sign_width, sign_height, plate_thickness, plate_corner_radius);";
     const string DetailGeo =
