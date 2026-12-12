@@ -1,52 +1,35 @@
 include <arrow.scad>
 include <exit_sign.scad>
-include <mens_bathroom.scad>
-include <womens_bathroom.scad>
 include <unisex_bathroom.scad>
 include <wheelchair_accessible.scad>
 
-// Values below are defaults; the Sign Designer app overrides them with -D.
-
-/* Text */
-english_text   = "";
+// Used only by the Sign Designer app, which overrides these with -D
+english_text   = "d";
 english_text_2 = "";
 english_text_3 = "";
 english_text_4 = "";
-extra_english_texts = [];   // text 5 onwards
-
-/* Layout */
-// One string per row, top row first. Items are separated by spaces:
-// icon names, textN (text + braille), brailleN (braille only), space
+extra_english_texts = [];
 extra_rows = [];
-row_align = "center";       // left, center, right
-icons_right = false;        // pin icons at the end of a row to the right edge
-default_icon_size = 40;     // icon height for rows with no text, and "space" width
+row_align = "center";
+icons_right = false;
+default_icon_size = 40;
 item_gap = 8;
 row_gap = 8;
-// Measured outline of each icon: [name, xmin, ymin, xmax, ymax] (filled in by the app)
 icon_bbox = [];
-// Wrap text that would push a row past max_sign_len
 wrap_text    = false;
 max_sign_len = 1e9;
-
-/* Text format */
 text_font = "wickliffe sans:style=Medium";
 text_size = 8;
 text_raise_height = 0.6;
 text_braille_gap = 8;
-
-/* Sign */
 plate_thickness = 2;
 padding = 10;
 plate_corner_radius = 10;
-
-/* Braille */
 braille_dot_diameter = 1.4;
 braille_dot_height = 0.6;
 braille_dot_spacing = 2.4;
 braille_cell_spacing = 6.0;
-
-// stop each included file drawing its own sign
+// stop each included file drawing its own plaque preview
 standalone        = false;
 unisex_standalone = false;
 $fn = 32;
@@ -60,13 +43,6 @@ function join_strings(strings, index = 0) =
 function substring(source, start, length) =
     length <= 0 ? ""
     : join_strings([for (index = [start : start + length - 1]) source[index]]);
-function is_separator(character) = character == " " || character == ",";
-function split_items(source, index = 0, word_start = 0, results = []) =
-    index >= len(source)
-        ? (index > word_start ? concat(results, [substring(source, word_start, index - word_start)]) : results)
-    : is_separator(source[index])
-        ? split_items(source, index + 1, index + 1, index > word_start ? concat(results, [substring(source, word_start, index - word_start)]) : results)
-    : split_items(source, index + 1, word_start, results);
 function sum_list(values, index = 0) =
     index >= len(values) ? 0
     : values[index] + sum_list(values, index + 1);
@@ -95,8 +71,7 @@ function is_text_item(item) = item[0] == "text" || item[0] == "braille";
 function item_text(item) = texts[item[1] - 1];
 function item_max_width(item) = is_undef(item[2]) ? 1e9 : item[2];
 
-function parse_row(row_string) = [for (token = split_items(row_string)) let(item = parse_item(token))
-    if (!is_text_item(item) || len(item_text(item)) > 0) item];
+function parse_row(row_string) = [for (token = split_words(row_string)) parse_item(token)];
 
 //sizes
 // Height of the icons in a row: the height of the row's text (text + gap + braille).
@@ -135,7 +110,7 @@ function add_wrap_widths(row_items) =
         concat(row_items[index], [max(max_sign_len - 2 * padding - item_gap * (len(row_items) - 1)
             - sum_list([for (other_index = [0 : len(row_items) - 1]) if (other_index != index) item_width(row_items[other_index], row_icon_height(row_items))]), 3 * text_size)])];
 
-sign_rows = [for (row_string = extra_rows) let(row_items = parse_row(row_string)) if (len(row_items) > 0) add_wrap_widths(row_items)];
+sign_rows = [for (row_string = extra_rows) add_wrap_widths(parse_row(row_string))];
 
 // Icons at the end of a row can be pinned to the right edge (icons_right)
 function is_icon_item(item) = !is_text_item(item) && item[0] != "space";

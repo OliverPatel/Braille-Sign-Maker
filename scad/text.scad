@@ -10,7 +10,7 @@ function dot_x_offset(dot_number) =
 
 function dot_position(dot_number) = [ dot_x_offset(dot_number), (2 - ((dot_number - 1) % 3)) * braille_dot_spacing ];
 
-// Dome only: flat side sits on the plate, nothing goes below it
+// Braille dot is dome, flat side sits on the plate/does not dig in to the sign.
 module braille_dot() {
     radius = braille_dot_diameter / 2;
     scale([1, 1, braille_dot_height / radius])
@@ -42,7 +42,7 @@ module rounded_plate(width, height, thickness, corner_radius) {
 }
 
 
-//Text width measured from the chosen font (needs textmetrics: OpenSCAD 2021.01 does not have it)
+//Text width measured from the chosen font (needs textmetrics: OpenSCAD 2021.01 does not have it, anything newer should)
 function estimate_text_width(content) =
     len(content) == 0 ? 0 :
     let(metrics = textmetrics(content, size = text_size, font = text_font))
@@ -51,7 +51,7 @@ function estimate_text_width(content) =
 braille_height = 2 * braille_dot_spacing + braille_dot_diameter;
 text_block_height   = text_size + text_braille_gap + braille_height;
 
-// ---- text wrap (only does anything when W is smaller than the text; W = 1e9 means no limit) ----
+// text wrap (only does anything when Width is smaller than the text
 wrapped_line_spacing = text_size * 1.3;   // distance between wrapped text lines
 function split_words(source, index = 0, word_start = 0, results = []) = [
     if (index >= len(source)) [if (index > word_start) concat(results, [substring(source, word_start, index - word_start)]) else results][0]
@@ -70,7 +70,7 @@ function wrap_lines(content, max_width) = [
 ][0];
 function widest_wrapped_line(content, max_width) = max([for (line_text = wrap_lines(content, max_width)) estimate_text_width(line_text)]);
 
-// ---- braille wrap (same rule as the text: go back to the last space that fits) ----
+// braille wrap (same rule as the text: go back to the last space that fits) 
 braille_line_spacing = max(10, braille_height + braille_dot_spacing);   // distance between wrapped braille lines
 function braille_width(content) = len(braille_cells(content)) * braille_cell_spacing;
 function wrap_braille_words(words, max_width, index = 0, current_line = "", lines = []) = [

@@ -10,12 +10,12 @@ direction = "down";
 module arrow_up() {
     polygon([
         [  0,  50],   // tip
-        [ 40,   5],   // right head corner
-        [ 15,   5],   // right head inner
-        [ 15, -50],   // right shaft bottom
-        [-15, -50],   // left shaft bottom
-        [-15,   5],   // left head inner
-        [-40,   5]    // left head corner
+        [ 40,   5],   // right point corner
+        [ 15,   5],   // right point inner
+        [ 15, -50],   // right cube bottom
+        [-15, -50],   // left cube bottom
+        [-15,   5],   // left point inner
+        [-40,   5]    // left point corner
     ]);
 }
 

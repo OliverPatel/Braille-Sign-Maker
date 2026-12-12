@@ -1,13 +1,6 @@
 include <shapes.scad> 
 
-
 standalone = true;
-
-
-
-
-
-
 
 module runner() {
     translate([50,84]) circle(r=8);// head
