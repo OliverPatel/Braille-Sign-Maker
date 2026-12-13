@@ -3,14 +3,9 @@ include <exit_sign.scad>
 include <unisex_bathroom.scad>
 include <wheelchair_accessible.scad>
 
-// Used only by the Sign Designer app, which overrides these with -D
-english_text   = "d";
-english_text_2 = "";
-english_text_3 = "";
-english_text_4 = "";
-extra_english_texts = [];
-extra_rows = [];
-row_align = "center";
+// Declarations the app overrides with -D. 
+texts = [];   // every text on the sign, in order
+row_definitions = [];   // one string per row, e.g. "exit text1 arrow_left"
 icons_right = false;
 default_icon_size = 40;
 item_gap = 8;
@@ -20,13 +15,9 @@ wrap_text    = false;
 max_sign_len = 1e9;
 text_font = "wickliffe sans:style=Medium";
 text_size = 8;
-text_raise_height = 0.6;
 text_braille_gap = 8;
-plate_thickness = 2;
 padding = 10;
-plate_corner_radius = 10;
 braille_dot_diameter = 1.4;
-braille_dot_height = 0.6;
 braille_dot_spacing = 2.4;
 braille_cell_spacing = 6.0;
 // stop each included file drawing its own plaque preview
@@ -36,18 +27,19 @@ $fn = 32;
 
 include <text.scad>
 
-//string helpers (substring is also used by text.scad)
+//string helpers
 function join_strings(strings, index = 0) =
     index >= len(strings) ? ""
     : str(strings[index], join_strings(strings, index + 1));
+    
 function substring(source, start, length) =
     length <= 0 ? ""
     : join_strings([for (index = [start : start + length - 1]) source[index]]);
+    
 function sum_list(values, index = 0) =
     index >= len(values) ? 0
     : values[index] + sum_list(values, index + 1);
 
-texts = concat([english_text, english_text_2, english_text_3, english_text_4], extra_english_texts);
 
 //parse rows into items
 // an item is [name, text_number] (+ max width when wrap_text is on)
@@ -68,7 +60,9 @@ function parse_item(token) =
         : [token, 1];
 
 function is_text_item(item) = item[0] == "text" || item[0] == "braille";
+
 function item_text(item) = texts[item[1] - 1];
+
 function item_max_width(item) = is_undef(item[2]) ? 1e9 : item[2];
 
 function parse_row(row_string) = [for (token = split_words(row_string)) parse_item(token)];
@@ -110,7 +104,7 @@ function add_wrap_widths(row_items) =
         concat(row_items[index], [max(max_sign_len - 2 * padding - item_gap * (len(row_items) - 1)
             - sum_list([for (other_index = [0 : len(row_items) - 1]) if (other_index != index) item_width(row_items[other_index], row_icon_height(row_items))]), 3 * text_size)])];
 
-sign_rows = [for (row_string = extra_rows) add_wrap_widths(parse_row(row_string))];
+sign_rows = [for (row_string = row_definitions) add_wrap_widths(parse_row(row_string))];
 
 // Icons at the end of a row can be pinned to the right edge (icons_right)
 function is_icon_item(item) = !is_text_item(item) && item[0] != "space";
@@ -132,7 +126,7 @@ function column_x(index) =
 // width of the items that are in columns
 function body_width(row) = let(n = pin_start(row))
     n == 0 ? 0 : column_x(n - 1) + item_width(row[n - 1], row_icon_height(row));
-// width of the pinned items from position "from" to the end of the row
+// width of the pinned items from position from to the end of the row
 function pinned_width(row, from) =
     from >= len(row) ? 0
     : sum_list([for (i = [from : len(row) - 1]) item_width(row[i], row_icon_height(row))]) + item_gap * (len(row) - 1 - from);
@@ -167,7 +161,7 @@ function row_left_x(row_index) = padding + row_start(sign_rows[row_index]);
 
 //pieces
 // Icons are drawn inside a 100 x 100 box centred on 0,0
-// NOTE: the app injects SVG icons by finding the "else echo" line below - don't reword it
+// NOTE: the app injects SVG icons by finding the "else echo" line below
 module icon_2d(name) {
     if      (name == "arrow_up")    scale(0.75) arrow_up();
     else if (name == "arrow_down")  scale(0.75) rotate(180) arrow_up();
@@ -196,8 +190,7 @@ module draw_item(item, icon_h) {
         translate([braille_dot_diameter / 2, braille_dot_diameter / 2, 0])
             draw_wrapped_braille(item_text(item), item_max_width(item));
     else if (item[0] == "text")
-        translate([-padding, -padding])
-            draw_language_block(item_text(item), padding, item_max_width(item));
+        draw_text_block(item_text(item), item_max_width(item));
     else if (item[0] != "space")
         draw_icon(item[0], icon_h);
 }

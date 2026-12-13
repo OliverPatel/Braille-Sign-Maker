@@ -4,23 +4,14 @@
         "New set 1": {
             "braille_cell_spacing": "6",
             "braille_dot_diameter": "1.3999999999999999",
-            "braille_dot_height": "0.59999999999999998",
             "braille_dot_spacing": "2.3999999999999999",
             "default_icon_size": "40",
-            "english_text": "",
-            "english_text_2": "",
-            "english_text_3": "",
-            "english_text_4": "",
             "icons_right": "false",
             "item_gap": "8",
             "padding": "10",
-            "plate_corner_radius": "10",
-            "plate_thickness": "2",
-            "row_align": "center",
             "row_gap": "8",
             "text_braille_gap": "8",
             "text_font": "wickliffe sans:style=Medium",
-            "text_raise_height": "0.59999999999999998",
             "text_size": "8"
         }
     }
