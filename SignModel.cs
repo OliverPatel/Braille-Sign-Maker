@@ -17,6 +17,9 @@ class SignItem
     public string Text = ""; // the words of a text item, or the file path of an SVG item
     public int Icon; // index into SignIcons.All
     public bool BrailleOnly; // text items: show only the braille
+    public string SvgContent; // SVG items: the SVG file's text, kept so a saved sign still opens if the file moves
+
+    public SignItem Clone() => (SignItem)MemberwiseClone();
 }
 
 // A built-in icon. ScadName must match an icon name in icon_2d() in Sign_Maker_Multicolor.scad.
@@ -54,15 +57,16 @@ static class NumberFields
         new("item_gap", "Space between items", "8", 0),
         new("row_gap", "Space between rows", "8", 0),
         new("text_size", "Text size", "15", 4),
-        new("text_raise_height", "Raised text height", "0.5", 0.2),
+        new("text_raise_height", "Raised text height", "0.6", 0.2),
         new("text_braille_gap", "Text to braille gap", "8", 0),
-        new("plate_thickness", "Base thickness", "1", 1),
+        new("plate_thickness", "Base thickness", "2", 1),
         new("padding", "Border around content", "10", 0),
         new("plate_corner_radius", "Corner radius", "4", 0),
         new("braille_dot_diameter", "Braille dot diameter", "1.0", 0.8),
         new("braille_dot_height", "Braille dot height", "0.5", 0.2),
         new("braille_dot_spacing", "Braille dot spacing", "2.4", 1.5),
         new("braille_cell_spacing", "Braille cell spacing", "6.0", 4),
+        new("braille_indicator_diameter", "Braille indicator diameter", "6", 2),
         new(MaxLength, "Max sign length", "256", 10, IsSizeLimit: true),
         new(MaxWidth, "Max sign width", "256", 10, IsSizeLimit: true),
     };
@@ -91,15 +95,24 @@ static class SignFonts
     }
 }
 
-// Everything the sign builder needs to know about what the person has set up in the window.
+// Everything the person has set up in the window. It is what the sign builder works from,
+// what undo and redo keep, and what is saved inside an exported 3MF so the sign can be opened again.
 record SignDesign(
     List<List<SignItem>> Rows,
     string RowAlignment,
     string FontName,
     bool WrapText,
     bool IconsRight,
+    bool BrailleIndicators,
+    bool BrailleAtBottom,
     Dictionary<string, string> NumberTexts // the text typed in each number box, by OpenSCAD variable name
 );
+
+// What is stored in the 3MF. The version lets a future app change the format and still read old files.
+record SavedSign(int Version, SignDesign Design)
+{
+    public const int CurrentVersion = 1;
+}
 
 static class AppJson
 {

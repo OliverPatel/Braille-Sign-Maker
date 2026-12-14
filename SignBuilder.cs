@@ -7,30 +7,12 @@ class SignBuilder
 {
     const string ScadFileName = "Sign_Maker_Multicolor.scad";
 
-    // Everything after this comment in the .scad file is ignored; the app adds its own geometry instead.
-    static readonly Regex ExportMarker = new(
-        @"//[ \t]*multi[\s_-]*part[\s_-]+sign[\s_-]+export",
-        RegexOptions.IgnoreCase
-    );
+    // The two parts of the sign, as modules in the .scad file: the backing plate and everything raised on it.
+    const string PlateGeometry = "sign_plate();";
+    const string DetailGeometry = "sign_details();";
 
     // The last branch of icon_2d() in the .scad file. Custom SVG icons are added just before it.
     const string UnknownIconBranch = "else echo(str(\"ERROR: unknown item";
-
-    const string PlateGeometry =
-        "if (len(sign_rows) > 0) rounded_plate(sign_width, sign_height, plate_thickness, plate_corner_radius);";
-
-    const string DetailGeometry =
-        @"
-if (len(sign_rows) > 0)
-  translate([0, 0, plate_thickness]) union()
-    for (row_index = [0 : len(sign_rows) - 1])
-      for (item_index = [0 : len(sign_rows[row_index]) - 1]) {
-        item = sign_rows[row_index][item_index];
-        icon_h = row_icon_height(sign_rows[row_index]);
-        translate([row_left_x(row_index) + item_x_offset(sign_rows[row_index], item_index),
-                   row_bottom_y(row_index) + (row_height(sign_rows[row_index]) - item_height(item, icon_h)) / 2, 0])
-          draw_item(item, icon_h);
-      }";
 
     // The measured outline of each icon, kept so every icon is only measured once.
     readonly Dictionary<string, Bounds3D> iconBounds = new();
@@ -51,16 +33,15 @@ if (len(sign_rows) > 0)
             throw new Exception("Missing " + ScadFile);
         }
 
-        var svgPaths = design
+        var svgItems = design
             .Rows.SelectMany(row => row)
             .Where(item => item.Kind == ItemKind.Svg)
-            .Select(item => item.Text)
-            .Distinct()
+            .DistinctBy(item => item.Text)
             .ToList();
-        string sharedScad = ReadSharedScad(svgPaths);
+        string sharedScad = ReadSharedScad(svgItems);
         var defines = BuildDefines(design);
 
-        var iconNames = SignIcons.All.Select(icon => icon.ScadName).Concat(svgPaths.Select(SvgIconName));
+        var iconNames = SignIcons.All.Select(icon => icon.ScadName).Concat(svgItems.Select(item => SvgIconName(item.Text)));
         var unmeasuredIcons = iconNames.Where(name => !iconBounds.ContainsKey(name)).ToList();
         if (unmeasuredIcons.Count > 0)
         {
@@ -84,23 +65,15 @@ if (len(sign_rows) > 0)
         }
     }
 
-    // The .scad file up to the export marker, with the custom SVG icons added to icon_2d().
-    string ReadSharedScad(List<string> svgPaths)
+    // The .scad file, with the custom SVG icons added to icon_2d().
+    string ReadSharedScad(List<SignItem> svgItems)
     {
-        string source = File.ReadAllText(ScadFile);
-        var marker = ExportMarker.Match(source);
-        if (!marker.Success)
-        {
-            throw new Exception("Export marker not found in SCAD file.");
-        }
-        string sharedScad = source[..marker.Index];
-
         string svgBranches = string.Concat(
-            svgPaths.Select(path =>
-                $"else if (name == \"{SvgIconName(path)}\") import({ToJson(CleanSvg(path))}); "
+            svgItems.Select(item =>
+                $"else if (name == \"{SvgIconName(item.Text)}\") import({ToJson(CleanSvg(item))}); "
             )
         );
-        return sharedScad.Replace(UnknownIconBranch, svgBranches + UnknownIconBranch);
+        return File.ReadAllText(ScadFile).Replace(UnknownIconBranch, svgBranches + UnknownIconBranch);
     }
 
     // Renders one part (plate or details) to a mesh, or null when the part is empty.
@@ -183,6 +156,8 @@ if (len(sign_rows) > 0)
         AddDefine(defines, "row_align", ToJson(design.RowAlignment));
         AddDefine(defines, "wrap_text", design.WrapText ? "true" : "false");
         AddDefine(defines, "icons_right", design.IconsRight ? "true" : "false");
+        AddDefine(defines, "braille_indicators", design.BrailleIndicators ? "true" : "false");
+        AddDefine(defines, "braille_at_bottom", design.BrailleAtBottom ? "true" : "false");
 
         foreach (NumberField field in NumberFields.All)
         {
@@ -258,14 +233,16 @@ if (len(sign_rows) > 0)
     // Returns a unique icon name for an SVG path.
     static string SvgIconName(string path) => "svg" + (uint)path.GetHashCode() + "z";
 
-    // Writes a copy of the SVG without light or background shapes (OpenSCAD ignores colour) and returns its path.
-    static string CleanSvg(string path)
+    // Writes a copy of the item's SVG without light or background shapes (OpenSCAD ignores colour)
+    // and returns its path. The saved SVG text is used when there is one, otherwise the file is read.
+    static string CleanSvg(SignItem svgItem)
     {
+        string svgText = svgItem.SvgContent ?? File.ReadAllText(svgItem.Text);
         string folder = Directory
             .CreateDirectory(Path.Combine(Path.GetTempPath(), "signdesigner_svg"))
             .FullName;
-        string cleanedFile = Path.Combine(folder, SvgIconName(path) + ".svg");
-        File.WriteAllText(cleanedFile, RemoveLightShapes(File.ReadAllText(path)));
+        string cleanedFile = Path.Combine(folder, SvgIconName(svgItem.Text) + ".svg");
+        File.WriteAllText(cleanedFile, RemoveLightShapes(svgText));
         return cleanedFile.Replace('\\', '/');
     }
 

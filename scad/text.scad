@@ -1,20 +1,35 @@
 include <braille_table.scad>
 
-// Uses text_size, text_font, text_raise_height, text_braille_gap, braille_dot_diameter, braille_dot_height, braille_dot_spacing and braille_cell_spacing from Sign_Maker_Multicolor.scad
+// Uses text_size, text_font, text_raise_height, text_braille_gap, braille_dot_diameter, braille_dot_height,
+// braille_dot_spacing, braille_cell_spacing and braille_indicator_diameter from Sign_Maker_Multicolor.scad
 
 function dot_x_offset(dot_number) = dot_number > 3 ? braille_dot_spacing : 0;
 
 function dot_position(dot_number) = [ dot_x_offset(dot_number), (2 - ((dot_number - 1) % 3)) * braille_dot_spacing ];
 
-// Braile dot is a dome, flat side sits on the plate, nothing goes below it
-module braille_dot() {
-    radius = braille_dot_diameter / 2;
+// Dome only: flat side sits on the plate, nothing goes below it. Braille dots and indicators are both domes.
+module braille_dome(diameter) {
+    radius = diameter / 2;
     scale([1, 1, braille_dot_height / radius])
         rotate_extrude()
             intersection() {
                 circle(r = radius);
                 square([radius, radius]);
             }
+}
+
+module braille_dot() {
+    braille_dome(braille_dot_diameter);
+}
+
+// Half a dome with its flat side on x = 0, so it can sit against the left edge of the plate
+module braille_indicator() {
+    radius = braille_indicator_diameter / 2;
+    intersection() {
+        braille_dome(braille_indicator_diameter);
+        translate([0, -radius, 0])
+            cube([radius, braille_indicator_diameter, braille_dot_height + 1]);
+    }
 }
 
 module draw_braille_line(content) {
@@ -44,7 +59,7 @@ function estimate_text_width(content) =
 
 braille_height = 2 * braille_dot_spacing + braille_dot_diameter;
 
-//text wrap (only does anything when Width is smaller than the text; W = 1e9 means no limit) 
+// ---- text wrap (only does anything when W is smaller than the text; W = 1e9 means no limit) ----
 wrapped_line_spacing = text_size * 1.3;   // distance between wrapped text lines
 function split_words(source, index = 0, word_start = 0, results = []) =
     let(results_with_word = index > word_start ? concat(results, [substring(source, word_start, index - word_start)]) : results)
@@ -66,31 +81,55 @@ function wrap_into_lines(content, max_width, line_width) =
 function wrap_lines(content, max_width) = wrap_into_lines(content, max_width, function(line_text) estimate_text_width(line_text));
 function widest_wrapped_line(content, max_width) = max([for (line_text = wrap_lines(content, max_width)) estimate_text_width(line_text)]);
 
-// Braille wrap (same rule as the text) 
+// ---- braille wrap (same rule as the text) ----
 braille_line_spacing = max(10, braille_height + braille_dot_spacing);   // distance between wrapped braille lines
 function braille_width(content) = len(braille_cells(content)) * braille_cell_spacing;
 function wrap_braille_lines(content, max_width) = wrap_into_lines(content, max_width, function(line_text) braille_width(line_text));
 function widest_braille_line(content, max_width) = max([for (line_text = wrap_braille_lines(content, max_width)) braille_width(line_text)]);
 function wrapped_braille_height(content, max_width) = braille_height + (len(wrap_braille_lines(content, max_width)) - 1) * braille_line_spacing;
 
-// height of a whole block: text lines + gap + braille lines
-function wrapped_block_height(content, max_width) = text_size + (len(wrap_lines(content, max_width)) - 1) * wrapped_line_spacing + text_braille_gap + wrapped_braille_height(content, max_width);
+// height of the text lines on their own
+function wrapped_text_height(content, max_width) = text_size + (len(wrap_lines(content, max_width)) - 1) * wrapped_line_spacing;
 
-// Wrapped braille, bottom line at y = 0, first line on top
-module draw_wrapped_braille(content, max_width = 1e9) {
-    lines = wrap_braille_lines(content, max_width);
+// height of a whole block: text lines + gap + braille lines
+function wrapped_block_height(content, max_width) = wrapped_text_height(content, max_width) + text_braille_gap + wrapped_braille_height(content, max_width);
+
+// Braille lines, bottom line at y = 0, first line on top
+module draw_braille_lines(lines) {
     for (line_index = [0 : len(lines) - 1])
         translate([0, (len(lines) - 1 - line_index) * braille_line_spacing, 0])
             draw_braille_line(lines[line_index]);
 }
 
-// Text (wrapped into lines) with its braille (also wrapped) underneath, lower-left corner at 0,0
-module draw_text_block(content, max_width = 1e9) {
+// Wrapped braille, bottom line at y = 0, first line on top
+module draw_wrapped_braille(content, max_width = 1e9) {
+    draw_braille_lines(wrap_braille_lines(content, max_width));
+}
+
+// Braille drawn the way draw_item draws it: its dots start half a dot in from the lower-left corner
+module draw_braille_lines_in_block(lines) {
+    translate([braille_dot_diameter / 2, braille_dot_diameter / 2, 0])
+        draw_braille_lines(lines);
+}
+
+// One indicator in line with the middle row of dots of every braille line in a block of line_count lines.
+// The block's lower-left corner is at 0,0 and the indicators are drawn on x = 0.
+module draw_braille_indicators(line_count) {
+    for (line_index = [0 : line_count - 1])
+        translate([0, braille_dot_diameter / 2 + (line_count - 1 - line_index) * braille_line_spacing + braille_dot_spacing, 0])
+            braille_indicator();
+}
+
+// Text (wrapped into lines), bottom line at y = bottom_y, first line on top
+module draw_text_lines(content, max_width, bottom_y = 0) {
     lines = wrap_lines(content, max_width);
     for (line_index = [0 : len(lines) - 1])
-        translate([0, wrapped_braille_height(content, max_width) + text_braille_gap + (len(lines) - 1 - line_index) * wrapped_line_spacing, 0])
+        translate([0, bottom_y + (len(lines) - 1 - line_index) * wrapped_line_spacing, 0])
             linear_extrude(text_raise_height) text(lines[line_index], size = text_size, font = text_font);
+}
 
-    translate([braille_dot_diameter / 2, braille_dot_diameter / 2, 0])
-        draw_wrapped_braille(content, max_width);
+// Text (wrapped into lines) with its braille (also wrapped) underneath, lower-left corner at 0,0
+module draw_text_block(content, max_width = 1e9) {
+    draw_text_lines(content, max_width, wrapped_braille_height(content, max_width) + text_braille_gap);
+    draw_braille_lines_in_block(wrap_braille_lines(content, max_width));
 }

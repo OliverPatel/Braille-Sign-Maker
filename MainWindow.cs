@@ -14,8 +14,7 @@ using Avalonia.Threading;
 
 class MainWindow : Window
 {
-    // Everything the undo and redo buttons bring back.
-    record UiState(List<List<SignItem>> Rows, int AlignmentIndex, string[] NumberTexts, string FontName);
+    static readonly string[] AlignmentOptions = { "left", "center", "right" };
 
     // The rows of the sign. A new sign starts with one row that says "Hello".
     readonly List<List<SignItem>> rows = new()
@@ -28,11 +27,10 @@ class MainWindow : Window
     readonly StackPanel rowsPanel = new() { Spacing = 16 };
     readonly ToggleSwitch wrapText = new() { Content = "Wrap text" }; // TODO: probably should start switched on
     readonly ToggleSwitch iconsRight = new() { Content = "Icons on right edge" };
-    readonly ComboBox alignment = new()
-    {
-        ItemsSource = new[] { "left", "center", "right" },
-        SelectedIndex = 0,
-    };
+    readonly ToggleSwitch brailleIndicators = new() { Content = "Braille indicators" };
+    readonly ToggleSwitch brailleAtBottom = new() { Content = "Lump braille at bottom" };
+    readonly ComboBox alignment = new() { ItemsSource = AlignmentOptions, SelectedIndex = 0 };
+    readonly List<string> fontNames = ListFontNames();
     readonly ComboBox fontBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly Dictionary<string, TextBox> numberBoxes = new(); // by OpenSCAD variable name
 
@@ -45,6 +43,7 @@ class MainWindow : Window
     readonly PreviewView preview = new();
     readonly DispatcherTimer previewTimer = new() { Interval = TimeSpan.FromMilliseconds(800) };
     CancellationTokenSource buildCancellation;
+    string noteForStatusBar; // shown once, under the sign size, after the next preview (for example a missing font)
 
     // Undo and redo
     readonly Stack<string> undoStack = new(),
@@ -59,8 +58,10 @@ class MainWindow : Window
 
         wrapText.IsCheckedChanged += (_, _) => SchedulePreview();
         iconsRight.IsCheckedChanged += (_, _) => SchedulePreview();
+        brailleIndicators.IsCheckedChanged += (_, _) => SchedulePreview();
+        brailleAtBottom.IsCheckedChanged += (_, _) => SchedulePreview();
         alignment.SelectionChanged += (_, _) => SchedulePreview();
-        fontBox.ItemsSource = ListFontNames();
+        fontBox.ItemsSource = fontNames;
         fontBox.SelectedIndex = 0;
         fontBox.SelectionChanged += (_, _) => SchedulePreview();
 
@@ -138,7 +139,13 @@ class MainWindow : Window
                 CreateFontPanel(),
                 CreateDivider(),
                 new Expander { Header = "Dimensions", Content = CreateDimensionsPanel() },
-                CreateButton("Export 3MF", ExportSign, new Thickness(0, 24, 0, 8)),
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    Margin = new Thickness(0, 24, 0, 8),
+                    Children = { CreateButton("Open 3MF", OpenSign), CreateButton("Export 3MF", ExportSign) },
+                },
             },
         };
     }
@@ -168,6 +175,8 @@ class MainWindow : Window
                             CreateGridToggle(),
                             wrapText,
                             iconsRight,
+                            brailleIndicators,
+                            brailleAtBottom,
                             new TextBlock { Text = "Font size" },
                             CreateFontSizeSlider(),
                         },
@@ -601,7 +610,7 @@ class MainWindow : Window
                     );
                     if (files.Count > 0 && files[0].TryGetLocalPath() is string svgPath)
                     {
-                        AddItem(new SignItem { Kind = ItemKind.Svg, Text = svgPath });
+                        AddItem(new SignItem { Kind = ItemKind.Svg, Text = svgPath, SvgContent = File.ReadAllText(svgPath) });
                     }
                 }
             )
@@ -635,17 +644,8 @@ class MainWindow : Window
 
     // ---- undo and redo ----
 
-    // Serialises the rows, alignment, font and number boxes into a JSON snapshot.
-    string TakeSnapshot() =>
-        JsonSerializer.Serialize(
-            new UiState(
-                rows,
-                alignment.SelectedIndex,
-                NumberFields.All.Select(field => numberBoxes[field.ScadName].Text + "").ToArray(),
-                SelectedFontName()
-            ),
-            AppJson.Options
-        );
+    // Serialises everything in the window into a JSON snapshot.
+    string TakeSnapshot() => JsonSerializer.Serialize(CreateDesign(), AppJson.Options);
 
     // Saves a new undo step if the state changed since the last snapshot.
     void SaveUndoStep()
@@ -670,30 +670,55 @@ class MainWindow : Window
         }
         to.Push(lastSnapshot);
         lastSnapshot = from.Pop();
-        var state = JsonSerializer.Deserialize<UiState>(lastSnapshot, AppJson.Options);
+        ApplyDesign(JsonSerializer.Deserialize<SignDesign>(lastSnapshot, AppJson.Options));
+    }
+
+    // Puts a design into the window. Returns a note for the status bar when something could not be restored.
+    string ApplyDesign(SignDesign design)
+    {
         rows.Clear();
-        rows.AddRange(state.Rows);
-        alignment.SelectedIndex = state.AlignmentIndex;
-        fontBox.SelectedItem = state.FontName;
-        for (int i = 0; i < NumberFields.All.Length; i++)
+        rows.AddRange(design.Rows);
+        alignment.SelectedIndex = Math.Max(0, Array.IndexOf(AlignmentOptions, design.RowAlignment));
+        wrapText.IsChecked = design.WrapText;
+        iconsRight.IsChecked = design.IconsRight;
+        brailleIndicators.IsChecked = design.BrailleIndicators;
+        brailleAtBottom.IsChecked = design.BrailleAtBottom;
+        foreach (NumberField field in NumberFields.All)
         {
-            numberBoxes[NumberFields.All[i].ScadName].Text = state.NumberTexts[i];
+            if (design.NumberTexts.TryGetValue(field.ScadName, out string text))
+            {
+                numberBoxes[field.ScadName].Text = text;
+            }
+        }
+
+        string note = null;
+        if (fontNames.Contains(design.FontName))
+        {
+            fontBox.SelectedItem = design.FontName;
+        }
+        else
+        {
+            fontBox.SelectedItem = SignFonts.DefaultName;
+            note = $"The font \"{design.FontName}\" is not installed, so {SignFonts.DefaultName} is being used.";
         }
         RowsChanged();
+        return note;
     }
 
     // ---- building, previewing and exporting ----
 
     string SelectedFontName() => fontBox.SelectedItem as string ?? SignFonts.DefaultName;
 
-    // Reads everything the sign depends on from the window.
+    // Reads everything the sign depends on from the window. The rows are copied, so later edits do not change it.
     SignDesign CreateDesign() =>
         new(
-            rows,
+            rows.Select(row => row.Select(item => item.Clone()).ToList()).ToList(),
             (string)alignment.SelectedItem,
             SelectedFontName(),
             wrapText.IsChecked == true,
             iconsRight.IsChecked == true,
+            brailleIndicators.IsChecked == true,
+            brailleAtBottom.IsChecked == true,
             NumberFields.All.ToDictionary(field => field.ScadName, field => numberBoxes[field.ScadName].Text + "")
         );
 
@@ -713,6 +738,11 @@ class MainWindow : Window
             }
             preview.Meshes = meshes;
             ShowSizeInStatus(meshes);
+            if (noteForStatusBar != null)
+            {
+                status.Text += "\n" + noteForStatusBar;
+                noteForStatusBar = null;
+            }
         }
         catch (OperationCanceledException) { }
         catch (Exception e)
@@ -789,9 +819,10 @@ class MainWindow : Window
     {
         status.Text = "Building...";
         Mesh[] meshes;
+        SignDesign design = CreateDesign();
         try
         {
-            meshes = await signBuilder.BuildAsync(CreateDesign(), CancellationToken.None);
+            meshes = await signBuilder.BuildAsync(design, CancellationToken.None);
             if (meshes[0] == null && meshes[1] == null)
             {
                 throw new Exception("Nothing to export.");
@@ -836,12 +867,38 @@ class MainWindow : Window
         }
         try
         {
-            ThreeMfWriter.Write(meshes, file.TryGetLocalPath());
+            ThreeMfFile.Write(meshes, design, file.TryGetLocalPath());
             status.Text = "Exported " + file.TryGetLocalPath();
         }
         catch (Exception e)
         {
             status.Text = "Export failed: " + e.Message;
+        }
+    }
+
+    // Asks for a 3MF made by this app and loads the design saved inside it back into the window.
+    async void OpenSign()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(
+            new FilePickerOpenOptions
+            {
+                FileTypeFilter = new[] { new FilePickerFileType("3MF") { Patterns = new[] { "*.3mf" } } },
+            }
+        );
+        if (files.Count == 0)
+        {
+            return;
+        }
+        try
+        {
+            SignDesign design = ThreeMfFile.ReadDesign(files[0].TryGetLocalPath());
+            noteForStatusBar = ApplyDesign(design);
+            SaveUndoStep();
+            status.Text = "Opened " + files[0].Name;
+        }
+        catch (Exception e)
+        {
+            status.Text = "Could not open the file: " + e.Message;
         }
     }
 

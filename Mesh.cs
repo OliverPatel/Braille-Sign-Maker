@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 
 // A triangle mesh: shared vertices plus triangles stored as groups of three vertex indices.
 record Mesh(List<(float X, float Y, float Z)> Vertices, List<int> TriangleIndices);
@@ -148,13 +149,17 @@ static class StlReader
     }
 }
 
-// Writes the sign as a 3MF file (a zip of XML files) that slicers can open.
-static class ThreeMfWriter
+// Writes the sign as a 3MF file (a zip of XML files) that slicers can open, and reads the design back out of it.
+static class ThreeMfFile
 {
     static readonly string[] PartNames = { "Backing panel", "Raised details" };
 
-    // Writes the plate and details meshes as two separate objects (a null mesh is left out).
-    public static void Write(Mesh[] meshes, string path)
+    // The design is stored as one extra file in the zip. Slicers ignore files they do not know about.
+    const string DesignEntryName = "Metadata/SignDesigner.json";
+
+    // Writes the plate and details meshes as two separate objects (a null mesh is left out),
+    // plus the design so the sign can be opened and edited again.
+    public static void Write(Mesh[] meshes, SignDesign design, string path)
     {
         using var zip = new ZipArchive(File.Create(path), ZipArchiveMode.Create);
         WriteTextEntry(
@@ -162,7 +167,8 @@ static class ThreeMfWriter
             "[Content_Types].xml",
             "<Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'>"
                 + "<Default Extension='rels' ContentType='application/vnd.openxmlformats-package.relationships+xml'/>"
-                + "<Default Extension='model' ContentType='application/vnd.ms-package.3dmanufacturing-3dmodel+xml'/></Types>"
+                + "<Default Extension='model' ContentType='application/vnd.ms-package.3dmanufacturing-3dmodel+xml'/>"
+                + "<Default Extension='json' ContentType='application/json'/></Types>"
         );
         WriteTextEntry(
             zip,
@@ -171,6 +177,33 @@ static class ThreeMfWriter
                 + "<Relationship Target='/3D/3dmodel.model' Id='rel0' Type='http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel'/></Relationships>"
         );
         WriteTextEntry(zip, "3D/3dmodel.model", BuildModelXml(meshes));
+        WriteTextEntry(
+            zip,
+            DesignEntryName,
+            JsonSerializer.Serialize(new SavedSign(SavedSign.CurrentVersion, design), AppJson.Options)
+        );
+    }
+
+    // Reads the design back out of a 3MF made by this app. Throws a readable message when it cannot.
+    public static SignDesign ReadDesign(string path)
+    {
+        using var zip = ZipFile.OpenRead(path);
+        var entry = zip.GetEntry(DesignEntryName);
+        if (entry == null)
+        {
+            throw new Exception("This 3MF has no saved design inside. Only 3MF files exported from Sign Designer can be reopened.");
+        }
+        using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
+        var saved = JsonSerializer.Deserialize<SavedSign>(reader.ReadToEnd(), AppJson.Options);
+        if (saved == null || saved.Design == null)
+        {
+            throw new Exception("The saved design in this 3MF is damaged.");
+        }
+        if (saved.Version > SavedSign.CurrentVersion)
+        {
+            throw new Exception("This 3MF was saved by a newer version of Sign Designer. Please update the app.");
+        }
+        return saved.Design;
     }
 
     static void WriteTextEntry(ZipArchive zip, string entryName, string text)
