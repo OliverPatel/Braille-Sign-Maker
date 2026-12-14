@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.Automation;
 
 class MainWindow : Window
 {
@@ -29,9 +30,9 @@ class MainWindow : Window
     readonly ToggleSwitch iconsRight = new() { Content = "Icons on right edge" };
     readonly ToggleSwitch brailleIndicators = new() { Content = "Braille indicators" };
     readonly ToggleSwitch brailleAtBottom = new() { Content = "Lump braille at bottom" };
-    readonly ComboBox alignment = new() { ItemsSource = AlignmentOptions, SelectedIndex = 0 };
+    readonly ComboBox alignment = new() { ItemsSource = AlignmentOptions, SelectedIndex = 0,[AutomationProperties.NameProperty] = "Row alignment", };
     readonly List<string> fontNames = ListFontNames();
-    readonly ComboBox fontBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly ComboBox fontBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch,[AutomationProperties.NameProperty] = "Font family",};
     readonly Dictionary<string, TextBox> numberBoxes = new(); // by OpenSCAD variable name
 
     // Preview and status
@@ -129,7 +130,8 @@ class MainWindow : Window
                         rows.Add(new());
                         RowsChanged();
                     },
-                    new Thickness(0, 8, 0, 0)
+                    new Thickness(0, 8, 0, 0),
+                    spokenName: "Add row"
                 ),
                 CreateDivider(),
                 CreateSectionHeader("Row alignment"),
@@ -142,6 +144,7 @@ class MainWindow : Window
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
+                    [AutomationProperties.NameProperty] = "Dimensions",
                     Spacing = 8,
                     Margin = new Thickness(0, 24, 0, 8),
                     Children = { CreateButton("Open 3MF", OpenSign), CreateButton("Export 3MF", ExportSign) },
@@ -160,11 +163,12 @@ class MainWindow : Window
             Margin = new Thickness(0, 0, 0, 12),
             Children =
             {
-                CreateButton("\u21B6 Undo", () => RestoreSnapshot(undoStack, redoStack)),
-                CreateButton("\u21B7 Redo", () => RestoreSnapshot(redoStack, undoStack)),
+                CreateButton("\u21B6 Undo", () => RestoreSnapshot(undoStack, redoStack), spokenName: "Undo"),
+                CreateButton("\u21B7 Redo", () => RestoreSnapshot(redoStack, undoStack), spokenName: "Redo"),
                 new Expander
                 {
                     Header = "Settings",
+                    [AutomationProperties.NameProperty] = "Settings",
                     Content = new StackPanel
                     {
                         Spacing = 8,
@@ -224,6 +228,7 @@ class MainWindow : Window
             Value = 14,
             Width = 200, // fixed, so it does not resize while the font changes
         };
+        AutomationProperties.SetName(size, "Font size");
         // Follow the mouse while the button is held down.
         size.AddHandler(
             InputElement.PointerMovedEvent,
@@ -259,6 +264,7 @@ class MainWindow : Window
         foreach (NumberField field in NumberFields.All)
         {
             var box = new TextBox { Text = field.DefaultText, Width = 100 };
+            AutomationProperties.SetName(box, field.Label);
             ToolTip.SetTip(box, "OpenSCAD variable: " + field.ScadName);
             box.TextChanged += (_, _) => SchedulePreview();
             numberBoxes[field.ScadName] = box;
@@ -345,21 +351,25 @@ class MainWindow : Window
     // ---- small control helpers ----
 
     // Makes a button that runs an action when clicked.
-    static Button CreateButton(string text, Action click, Thickness? margin = null)
+    static Button CreateButton(string text, Action click, Thickness? margin = null, string spokenName = null)
     {
         var button = new Button { Content = text };
         if (margin != null)
         {
             button.Margin = margin.Value;
         }
+        if(spokenName != null)
+        {
+            AutomationProperties.SetName(button, spokenName);
+        }
         button.Click += (_, _) => click();
         return button;
     }
 
     // Makes a delete button docked to the right.
-    static Button CreateDeleteButton(Action click)
+    static Button CreateDeleteButton(Action click, string spokenName)
     {
-        var button = CreateButton("\u2715", click);
+        var button = CreateButton("\u2715", click, spokenName: spokenName);
         DockPanel.SetDock(button, Dock.Right);
         return button;
     }
@@ -463,7 +473,9 @@ class MainWindow : Window
                         rows.RemoveAt(rowIndex);
                         RowsChanged();
                     }
-                }),
+                },
+                $"Delete row {rowIndex + 1}"
+                ),
                 CreateDragHandle(
                     rowsPanel,
                     rowIndex,
@@ -509,7 +521,8 @@ class MainWindow : Window
                 {
                     row.Remove(item);
                     RowsChanged();
-                }),
+                }, $"Delete item {itemIndex + 1} in row {rows.IndexOf(row) + 1}"
+                ),
                 CreateItemEditor(item),
             },
         };
@@ -537,6 +550,7 @@ class MainWindow : Window
     Control CreateTextEditor(SignItem item)
     {
         var textBox = new TextBox { Text = item.Text };
+        AutomationProperties.SetName(textBox, "Item text");
         textBox.TextChanged += (_, _) =>
         {
             item.Text = textBox.Text + "";
@@ -549,6 +563,7 @@ class MainWindow : Window
             Margin = new Thickness(4, 0, 0, 0),
             [DockPanel.DockProperty] = Dock.Right,
         };
+        AutomationProperties.SetName(brailleOnlyButton, "Braille only");
         ToolTip.SetTip(brailleOnlyButton, "Braille only");
         brailleOnlyButton.IsCheckedChanged += (_, _) =>
         {
@@ -566,6 +581,7 @@ class MainWindow : Window
             SelectedIndex = item.Icon,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
+        AutomationProperties.SetName(iconBox, "Icon");
         iconBox.SelectionChanged += (_, _) =>
         {
             item.Icon = iconBox.SelectedIndex;
@@ -620,12 +636,14 @@ class MainWindow : Window
         menu.Items.Add(CreateMenuItem("Text", () => AddItem(new SignItem { Kind = ItemKind.Text })));
         menu.Items.Add(iconMenu);
         menu.Items.Add(CreateMenuItem("Space", () => AddItem(new SignItem { Kind = ItemKind.Space })));
-        return new Button
+        var addItemButton = new Button
         {
             Content = "+ Add item",
             Flyout = menu,
             Margin = new Thickness(0, 4, 0, 0),
         };
+        AutomationProperties.SetName(addItemButton, $"Add item to row {rows.IndexOf(row) + 1}");
+        return addItemButton;
     }
 
     // Redraws the row editor and schedules a preview update.
