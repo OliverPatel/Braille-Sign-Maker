@@ -59,7 +59,7 @@ static class NumberFields
         new("text_size", "Text size", "15", 4),
         new("text_raise_height", "Raised text height", "0.6", 0.2),
         new("text_braille_gap", "Text to braille gap", "8", 0),
-        new("plate_thickness", "Base thickness", "2", 1),
+        new("plate_thickness", "Base thickness", "1", 1),
         new("padding", "Border around content", "10", 0),
         new("plate_corner_radius", "Corner radius", "4", 0),
         new("braille_dot_diameter", "Braille dot diameter", "1.0", 0.8),
