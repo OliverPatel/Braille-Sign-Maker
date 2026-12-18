@@ -3,7 +3,7 @@ using System.Diagnostics;
 // Finds and runs the OpenSCAD program.
 static class OpenScadRunner
 {
-    // The folder that holds the .scad files (and an optional "fonts" folder).
+    // The folder that holds the .scad files.
     public static readonly string ScadFolder = FindScadFolder();
 
     // Null when OpenSCAD could not be found.
@@ -53,7 +53,7 @@ static class OpenScadRunner
     }
 
     // Looks for a "scad" folder next to the program, then in each parent folder, so it also
-    // works when running from bin\Debug\net8.0 (it finds C:\Braille-Sign-Maker\scad).
+    // works when running from bin\Debug\net8.0 
     static string FindScadFolder()
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);

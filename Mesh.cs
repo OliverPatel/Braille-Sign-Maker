@@ -150,6 +150,7 @@ static class StlReader
 }
 
 // Writes the sign as a 3MF file (a zip of XML files) that slicers can open, and reads the design back out of it.
+// 3mf is being gused so the sign can have 2 seperate objects, making it easier for multicolor printing. 
 static class ThreeMfFile
 {
     static readonly string[] PartNames = { "Backing panel", "Raised details" };

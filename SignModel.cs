@@ -1,6 +1,8 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 
+// This file contains the data structures that describe a sign, and the serialization code for saving and loading them.
+
 // What kind of thing sits in a row of the sign.
 enum ItemKind
 {
@@ -16,7 +18,7 @@ class SignItem
     public ItemKind Kind;
     public string Text = ""; // the words of a text item, or the file path of an SVG item
     public int Icon; // index into SignIcons.All
-    public bool BrailleOnly; // text items: show only the braille
+    public bool BrailleOnly; // text items show only the braille
     public string SvgContent; // SVG items: the SVG file's text, kept so a saved sign still opens if the file moves
 
     public SignItem Clone() => (SignItem)MemberwiseClone();
@@ -95,7 +97,7 @@ static class SignFonts
     }
 }
 
-// Everything the person has set up in the window. It is what the sign builder works from,
+// Everything the person has set up in the window. This is what the sign builder works from,
 // what undo and redo keep, and what is saved inside an exported 3MF so the sign can be opened again.
 record SignDesign(
     List<List<SignItem>> Rows,
@@ -108,7 +110,7 @@ record SignDesign(
     Dictionary<string, string> NumberTexts // the text typed in each number box, by OpenSCAD variable name
 );
 
-// What is stored in the 3MF. The version lets a future app change the format and still read old files.
+// What is stored in the 3MF file. The version number is used to upgrade old files to the current format.
 record SavedSign(int Version, SignDesign Design)
 {
     public const int CurrentVersion = 1;

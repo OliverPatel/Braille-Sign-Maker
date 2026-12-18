@@ -7,9 +7,10 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using V3 = System.Numerics.Vector3;
 
-// Interactive 3D preview. A small software renderer (z-buffer + flat shading) so the raised
+// Interactive 3D preview. A small software renderer so the raised
 // text, icons and braille dots sit correctly on the plate from any angle.
-//   Left-drag: orbit    Right/middle/Shift-drag: pan    Wheel: zoom    Double-click: reset view
+// This file is very math-heavy and not very readable, since it uses a lot 
+// of math and coordinate variables, Sorry to anyone who adds to this file.
 class PreviewView : Control
 {
     struct STri
@@ -30,7 +31,7 @@ class PreviewView : Control
         new float[] { 245, 245, 245 }, // raised details
     };
 
-    // ---- mesh data (merged plate + details) ----
+    // mesh data (merged plate + details) 
     Mesh[] meshes;
     float[] vx = Array.Empty<float>(),
         vy = Array.Empty<float>(),
@@ -59,7 +60,7 @@ class PreviewView : Control
 
     int meshVersion;
 
-    // ---- camera ----
+    // camera 
     float yaw = DefaultYaw,
         pitch = StraightDownPitch,
         dist = 100;
@@ -67,12 +68,12 @@ class PreviewView : Control
     bool fitPending = true,
         userMoved;
 
-    // ---- interaction ----
+    // interaction 
     bool interacting;
     bool isOrbiting; // true: dragging orbits the camera, false: dragging pans it
     Point lastPos;
 
-    // ---- render buffers ----
+    // render buffers 
     int[] pixels = Array.Empty<int>();
     float[] zbuf = Array.Empty<float>();
     float[] camX = Array.Empty<float>(),
@@ -85,7 +86,7 @@ class PreviewView : Control
     (float, float, float, V3, int, int, int) lastKey;
     FormattedText hint;
 
-    // The meshes to show: [0] backing panel, [1] raised details (either can be null).
+    // The meshes to show: [0] backing panel, [1] raised details
     public Mesh[] Meshes
     {
         get => meshes;
@@ -205,7 +206,7 @@ class PreviewView : Control
     {
         float cp = MathF.Cos(pitch),
             sp = MathF.Sin(pitch);
-        var dir = new V3(cp * MathF.Cos(yaw), cp * MathF.Sin(yaw), sp); // target -> eye
+        var dir = new V3(cp * MathF.Cos(yaw), cp * MathF.Sin(yaw), sp); // target to camera direction
         eye = target + dir * dist;
         f = -dir;
         r = V3.Normalize(V3.Cross(f, V3.UnitZ));
@@ -222,6 +223,7 @@ class PreviewView : Control
         InvalidateVisual();
     }
 
+    // Mouse/touch interaction: orbit, pan, zoom, reset
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
@@ -295,7 +297,7 @@ class PreviewView : Control
         e.Handled = true;
     }
 
-    // Draws the 3D view (cached until the camera, size or mesh changes) plus a small hint.
+    // Draws the 3D view (cached until the camera, size or mesh changes) 
     public override void Render(DrawingContext c)
     {
         var rect = new Rect(Bounds.Size);
@@ -367,7 +369,7 @@ class PreviewView : Control
         float w = gridMaxX - gridMinX,
             h = gridMaxY - gridMinY;
 
-        // Pick a "nice" spacing so there are roughly 10-25 lines across the longest side.
+        // Pick a nice spacing so there are roughly 10-25 lines across the longest side.
         float step = 1;
         foreach (var s in new[] { 1f, 2f, 5f, 10f, 20f, 25f, 50f, 100f, 200f, 500f })
         {
@@ -494,7 +496,7 @@ class PreviewView : Control
             if (nx * ax + ny * ay + nz * az <= 0)
                 continue;
 
-            // Flat shading: fixed key light + a softer light from the camera.
+            // Flat shading fixed key light and fill light. The fill light is opposite the camera
             float key = MathF.Max(0, tnx[t] * KeyLight.X + tny[t] * KeyLight.Y + tnz[t] * KeyLight.Z);
             float fill = MathF.Max(0, -(tnx[t] * f.X + tny[t] * f.Y + tnz[t] * f.Z));
             float shade = MathF.Min(1f, 0.30f + 0.55f * key + 0.22f * fill);
@@ -560,7 +562,7 @@ class PreviewView : Control
             Array.Clear(zbuf);
         }
 
-        // Rasterize in horizontal bands in parallel; bands never share pixels.
+        // Rasterize in horizontal bands in parallel
         var ts = tris;
         var pix = pixels;
         var zb = zbuf;

@@ -26,7 +26,7 @@ class MainWindow : Window
 
     // Controls that the sign depends on
     readonly StackPanel rowsPanel = new() { Spacing = 16 };
-    readonly ToggleSwitch wrapText = new() { Content = "Wrap text" }; // TODO: probably should start switched on
+    readonly ToggleSwitch wrapText = new() { Content = "Wrap text" };
     readonly ToggleSwitch iconsRight = new() { Content = "Icons on right edge" };
     readonly ToggleSwitch brailleIndicators = new() { Content = "Braille indicators" };
     readonly ToggleSwitch brailleAtBottom = new() { Content = "Lump braille at bottom" };
@@ -79,8 +79,7 @@ class MainWindow : Window
         SchedulePreview();
     }
 
-    // ---- window layout ----
-
+    // window layout 
     // The side bar on the left and the preview with its status bar on the right.
     Control CreateLayout()
     {
@@ -100,7 +99,7 @@ class MainWindow : Window
         };
         DockPanel.SetDock(side, Dock.Left);
 
-        // Main pane: the default window background (preview + status bar).
+        // Main pane: the default window background.
         var main = new Border
         {
             Child = new DockPanel { Children = { status, preview } },
@@ -348,8 +347,7 @@ class MainWindow : Window
         );
     }
 
-    // ---- small control helpers ----
-
+    // small control helpers 
     // Makes a button that runs an action when clicked.
     static Button CreateButton(string text, Action click, Thickness? margin = null, string spokenName = null)
     {
@@ -440,8 +438,7 @@ class MainWindow : Window
         return handle;
     }
 
-    // ---- row editor ----
-
+    // row editor 
     // Rebuilds the row editor controls from the rows.
     void RenderRows()
     {
@@ -660,8 +657,7 @@ class MainWindow : Window
         previewTimer.Start();
     }
 
-    // ---- undo and redo ----
-
+    // undo and redo 
     // Serialises everything in the window into a JSON snapshot.
     string TakeSnapshot() => JsonSerializer.Serialize(CreateDesign(), AppJson.Options);
 
@@ -723,7 +719,7 @@ class MainWindow : Window
         return note;
     }
 
-    // ---- building, previewing and exporting ----
+    // building, previewing and exporting 
 
     string SelectedFontName() => fontBox.SelectedItem as string ?? SignFonts.DefaultName;
 

@@ -2,12 +2,13 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-// Turns a SignDesign into the two meshes (backing plate and raised details) by running OpenSCAD.
+// Turns a SignDesign into the two meshes (backing plate and raised details) by running OpenSCAD. 
 class SignBuilder
 {
     const string ScadFileName = "Sign_Maker_Multicolor.scad";
 
     // The two parts of the sign, as modules in the .scad file: the backing plate and everything raised on it.
+    // Doing it this way allows for easy multicolor printing: print the plate in one colour, then the details in another.
     const string PlateGeometry = "sign_plate();";
     const string DetailGeometry = "sign_details();";
 
@@ -141,7 +142,7 @@ class SignBuilder
         }
     }
 
-    // One entry of the icon_bbox list: [name, xmin, ymin, xmax, ymax].
+    // One entry of the icon_bbox list: [name, xmin, ymin, xmax, ymax] found in scad files.
     static object[] ToIconBoundsEntry(KeyValuePair<string, Bounds3D> icon) =>
         new object[] { icon.Key, icon.Value.MinX, icon.Value.MinY, icon.Value.MaxX, icon.Value.MaxY };
 
@@ -221,6 +222,7 @@ class SignBuilder
         return (texts, rowDefinitions);
     }
 
+    // Adds a -D argument to the list of defines, e.g. -Dname=value.
     static void AddDefine(List<string> defines, string name, string value)
     {
         defines.Add("-D");
@@ -230,7 +232,7 @@ class SignBuilder
     // Serialises a value as JSON for OpenSCAD.
     static string ToJson(object value) => JsonSerializer.Serialize(value, AppJson.Options);
 
-    // Returns a unique icon name for an SVG path.
+    // Returns a unique icon name for an SVG path. 
     static string SvgIconName(string path) => "svg" + (uint)path.GetHashCode() + "z";
 
     // Writes a copy of the item's SVG without light or background shapes (OpenSCAD ignores colour)
