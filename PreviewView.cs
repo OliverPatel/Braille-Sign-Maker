@@ -9,14 +9,25 @@ using V3 = System.Numerics.Vector3;
 
 // Interactive 3D preview. A small software renderer so the raised
 // text, icons and braille dots sit correctly on the plate from any angle.
-// This file is very math-heavy and not very readable, since it uses a lot 
+// This file is very math-heavy and not very readable, since it uses a lot
 // of math and coordinate variables, Sorry to anyone who adds to this file.
 class PreviewView : Control
 {
     struct STri
     {
-        public float X0, Y0, Z0, X1, Y1, Z1, X2, Y2, Z2; // screen x/y and 1/depth per vertex
-        public int MinX, MaxX, MinY, MaxY;
+        public float X0,
+            Y0,
+            Z0,
+            X1,
+            Y1,
+            Z1,
+            X2,
+            Y2,
+            Z2; // screen x/y and 1/depth per vertex
+        public int MinX,
+            MaxX,
+            MinY,
+            MaxY;
         public int Color;
     }
 
@@ -31,7 +42,7 @@ class PreviewView : Control
         new float[] { 245, 245, 245 }, // raised details
     };
 
-    // mesh data (merged plate + details) 
+    // mesh data (merged plate + details)
     Mesh[] meshes;
     float[] vx = Array.Empty<float>(),
         vy = Array.Empty<float>(),
@@ -45,22 +56,9 @@ class PreviewView : Control
     float radius = 1;
     bool hasMesh;
 
-    bool showGrid;
-    float gridMinX, gridMaxX, gridMinY, gridMaxY, gridTopZ; // plate bounds + top surface height
-
-    public bool ShowGrid
-    {
-        get => showGrid;
-        set
-        {
-            showGrid = value;
-            InvalidateVisual();
-        }
-    }
-
     int meshVersion;
 
-    // camera 
+    // camera
     float yaw = DefaultYaw,
         pitch = StraightDownPitch,
         dist = 100;
@@ -68,12 +66,12 @@ class PreviewView : Control
     bool fitPending = true,
         userMoved;
 
-    // interaction 
+    // interaction
     bool interacting;
     bool isOrbiting; // true: dragging orbits the camera, false: dragging pans it
     Point lastPos;
 
-    // render buffers 
+    // render buffers
     int[] pixels = Array.Empty<int>();
     float[] zbuf = Array.Empty<float>();
     float[] camX = Array.Empty<float>(),
@@ -175,17 +173,14 @@ class PreviewView : Control
             (bounds.MinZ + bounds.MaxZ) / 2
         );
         radius = MathF.Max(
-            0.5f * MathF.Sqrt(bounds.SizeX * bounds.SizeX + bounds.SizeY * bounds.SizeY + bounds.SizeZ * bounds.SizeZ),
+            0.5f
+                * MathF.Sqrt(
+                    bounds.SizeX * bounds.SizeX
+                        + bounds.SizeY * bounds.SizeY
+                        + bounds.SizeZ * bounds.SizeZ
+                ),
             1f
         );
-        // Grid bounds come from the backing plate (mesh 0) when present.
-        var plate = meshes[0] ?? meshes.First(m => m != null);
-        var plateBounds = Bounds3D.Of(new[] { plate }).Value;
-        gridMinX = plateBounds.MinX;
-        gridMaxX = plateBounds.MaxX;
-        gridMinY = plateBounds.MinY;
-        gridMaxY = plateBounds.MaxY;
-        gridTopZ = plateBounds.MaxZ;
         hasMesh = true;
         // Keep the user's zoom/pan across edits; otherwise re-frame the new sign.
         if (!userMoved)
@@ -234,7 +229,8 @@ class PreviewView : Control
             e.Handled = true;
             return;
         }
-        isOrbiting = p.Properties.IsLeftButtonPressed && !e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        isOrbiting =
+            p.Properties.IsLeftButtonPressed && !e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         lastPos = p.Position;
         interacting = true;
         e.Pointer.Capture(this);
@@ -297,7 +293,7 @@ class PreviewView : Control
         e.Handled = true;
     }
 
-    // Draws the 3D view (cached until the camera, size or mesh changes) 
+    // Draws the 3D view (cached until the camera, size or mesh changes)
     public override void Render(DrawingContext c)
     {
         var rect = new Rect(Bounds.Size);
@@ -331,8 +327,6 @@ class PreviewView : Control
             )
         )
             c.DrawImage(bmp, new Rect(0, 0, w, h), rect);
-        if (showGrid)
-            DrawGrid(c, rect);
         hint ??= new FormattedText(
             "Drag: orbit   Right-drag: pan   Wheel: zoom   Double-click: reset",
             CultureInfo.InvariantCulture,
@@ -342,98 +336,6 @@ class PreviewView : Control
             new SolidColorBrush(Color.FromArgb(170, 128, 128, 128))
         );
         c.DrawText(hint, new Point(8, rect.Height - hint.Height - 6));
-    }
-
-    void DrawGrid(DrawingContext c, Rect rect)
-    {
-        Basis(out var eye, out var r, out var u, out var f);
-        double focal = rect.Height * 0.5 / TanV;
-        float near = MathF.Max(0.01f, dist * 0.02f);
-
-        // Projects a world point to screen space (false if behind the camera).
-        bool Proj(float x, float y, out Point p)
-        {
-            var d = new V3(x, y, gridTopZ) - eye;
-            float cx = V3.Dot(d, r),
-                cy = V3.Dot(d, u),
-                cz = V3.Dot(d, f);
-            if (cz <= near)
-            {
-                p = default;
-                return false;
-            }
-            p = new Point(rect.Width / 2 + cx / cz * focal, rect.Height / 2 - cy / cz * focal);
-            return true;
-        }
-
-        float w = gridMaxX - gridMinX,
-            h = gridMaxY - gridMinY;
-
-        // Pick a nice spacing so there are roughly 10-25 lines across the longest side.
-        float step = 1;
-        foreach (var s in new[] { 1f, 2f, 5f, 10f, 20f, 25f, 50f, 100f, 200f, 500f })
-        {
-            step = s;
-            if (MathF.Max(w, h) / s <= 25)
-                break;
-        }
-
-        var minor = new Pen(new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)), 1);
-        var edge = new Pen(new SolidColorBrush(Color.FromArgb(220, 255, 200, 0)), 1.5);
-        var labelBrush = new SolidColorBrush(Color.FromArgb(200, 128, 128, 128));
-
-        // Draws a world-space line if both ends are visible.
-        void Line(float xa, float ya, float xb, float yb, Pen pen)
-        {
-            if (Proj(xa, ya, out var a) && Proj(xb, yb, out var b))
-                c.DrawLine(pen, a, b);
-        }
-
-        // Draws a text label centred on a world point, nudged by (ox, oy) screen pixels.
-        void Label(string text, float x, float y, double ox, double oy)
-        {
-            if (!Proj(x, y, out var p))
-                return;
-            var ft = new FormattedText(
-                text,
-                CultureInfo.InvariantCulture,
-                FlowDirection.LeftToRight,
-                Typeface.Default,
-                10,
-                labelBrush
-            );
-            c.DrawText(ft, new Point(p.X - ft.Width / 2 + ox, p.Y - ft.Height / 2 + oy));
-        }
-
-        // Vertical lines (X positions), labelled along the bottom edge.
-        for (float x = 0; x < w - 0.001f; x += step)
-        {
-            Line(gridMinX + x, gridMinY, gridMinX + x, gridMaxY, minor);
-            if (x > 0)
-                Label(x.ToString("0.##", CultureInfo.InvariantCulture), gridMinX + x, gridMinY, 0, 12);
-        }
-        // Horizontal lines (Y positions), labelled along the left edge.
-        for (float y = 0; y < h - 0.001f; y += step)
-        {
-            Line(gridMinX, gridMinY + y, gridMaxX, gridMinY + y, minor);
-            if (y > 0)
-                Label(y.ToString("0.##", CultureInfo.InvariantCulture), gridMinX, gridMinY + y, -14, 0);
-        }
-
-        // Outline marking the real sign size.
-        Line(gridMinX, gridMinY, gridMaxX, gridMinY, edge);
-        Line(gridMaxX, gridMinY, gridMaxX, gridMaxY, edge);
-        Line(gridMaxX, gridMaxY, gridMinX, gridMaxY, edge);
-        Line(gridMinX, gridMaxY, gridMinX, gridMinY, edge);
-
-        Label(
-            $"{w.ToString("0.#", CultureInfo.InvariantCulture)} mm",
-            (gridMinX + gridMaxX) / 2, gridMaxY, 0, -12
-        );
-        Label(
-            $"{h.ToString("0.#", CultureInfo.InvariantCulture)} mm",
-            gridMaxX, (gridMinY + gridMaxY) / 2, 28, 0
-        );
     }
 
     // Projects, shades and rasterizes the whole mesh into the pixel buffer, then uploads it.
@@ -497,7 +399,10 @@ class PreviewView : Control
                 continue;
 
             // Flat shading fixed key light and fill light. The fill light is opposite the camera
-            float key = MathF.Max(0, tnx[t] * KeyLight.X + tny[t] * KeyLight.Y + tnz[t] * KeyLight.Z);
+            float key = MathF.Max(
+                0,
+                tnx[t] * KeyLight.X + tny[t] * KeyLight.Y + tnz[t] * KeyLight.Z
+            );
             float fill = MathF.Max(0, -(tnx[t] * f.X + tny[t] * f.Y + tnz[t] * f.Z));
             float shade = MathF.Min(1f, 0.30f + 0.55f * key + 0.22f * fill);
             var bc = BaseColor[mat];
@@ -515,9 +420,15 @@ class PreviewView : Control
             else if (ina || inb || inq)
             {
                 // Clip against the near plane (Sutherland-Hodgman), then fan-triangulate.
-                clipIn[0] = ax; clipIn[1] = ay; clipIn[2] = az;
-                clipIn[3] = bx; clipIn[4] = by; clipIn[5] = bz;
-                clipIn[6] = qx; clipIn[7] = qy; clipIn[8] = qz;
+                clipIn[0] = ax;
+                clipIn[1] = ay;
+                clipIn[2] = az;
+                clipIn[3] = bx;
+                clipIn[4] = by;
+                clipIn[5] = bz;
+                clipIn[6] = qx;
+                clipIn[7] = qy;
+                clipIn[8] = qz;
                 int n = 0;
                 for (int e = 0; e < 3; e++)
                 {
@@ -543,10 +454,20 @@ class PreviewView : Control
                 }
                 for (int k = 1; k + 1 < n; k++)
                     Emit(
-                        clipOut[0], clipOut[1], clipOut[2],
-                        clipOut[k * 3], clipOut[k * 3 + 1], clipOut[k * 3 + 2],
-                        clipOut[(k + 1) * 3], clipOut[(k + 1) * 3 + 1], clipOut[(k + 1) * 3 + 2],
-                        color, w, h, focal, ref cnt
+                        clipOut[0],
+                        clipOut[1],
+                        clipOut[2],
+                        clipOut[k * 3],
+                        clipOut[k * 3 + 1],
+                        clipOut[k * 3 + 2],
+                        clipOut[(k + 1) * 3],
+                        clipOut[(k + 1) * 3 + 1],
+                        clipOut[(k + 1) * 3 + 2],
+                        color,
+                        w,
+                        h,
+                        focal,
+                        ref cnt
                     );
             }
         }
@@ -569,17 +490,13 @@ class PreviewView : Control
         int total = cnt;
         int bands = Math.Max(1, Math.Min(Environment.ProcessorCount * 2, h / 32));
         int bh = (h + bands - 1) / bands;
-        Parallel.For(
-            0,
-            bands,
-            bi =>
-            {
-                int y0 = bi * bh,
-                    y1 = Math.Min(h, y0 + bh);
-                if (y0 < y1)
-                    RasterBand(ts, total, pix, zb, w, y0, y1);
-            }
-        );
+        Parallel.For(0, bands, bi =>
+        {
+            int y0 = bi * bh,
+                y1 = Math.Min(h, y0 + bh);
+            if (y0 < y1)
+                RasterBand(ts, total, pix, zb, w, y0, y1);
+        });
 
         if (bmp == null || bmp.PixelSize.Width != w || bmp.PixelSize.Height != h)
         {
@@ -593,15 +510,30 @@ class PreviewView : Control
         }
         using var fb = bmp.Lock();
         for (int y = 0; y < h; y++)
-            System.Runtime.InteropServices.Marshal.Copy(pixels, y * w, fb.Address + y * fb.RowBytes, w);
+            System.Runtime.InteropServices.Marshal.Copy(
+                pixels,
+                y * w,
+                fb.Address + y * fb.RowBytes,
+                w
+            );
     }
 
     // Projects one camera-space triangle to the screen and queues it (skips off-screen ones).
     void Emit(
-        float ax, float ay, float az,
-        float bx, float by, float bz,
-        float cx, float cy, float cz,
-        int color, int w, int h, float focal, ref int cnt
+        float ax,
+        float ay,
+        float az,
+        float bx,
+        float by,
+        float bz,
+        float cx,
+        float cy,
+        float cz,
+        int color,
+        int w,
+        int h,
+        float focal,
+        ref int cnt
     )
     {
         float iz0 = 1 / az,
@@ -623,9 +555,15 @@ class PreviewView : Control
             return;
         tris[cnt++] = new STri
         {
-            X0 = x0, Y0 = y0, Z0 = iz0,
-            X1 = x1, Y1 = y1, Z1 = iz1,
-            X2 = x2, Y2 = y2, Z2 = iz2,
+            X0 = x0,
+            Y0 = y0,
+            Z0 = iz0,
+            X1 = x1,
+            Y1 = y1,
+            Z1 = iz1,
+            X2 = x2,
+            Y2 = y2,
+            Z2 = iz2,
             MinX = (int)Math.Clamp(MathF.Floor(minX), 0, w - 1),
             MaxX = (int)Math.Clamp(MathF.Ceiling(maxX), 0, w - 1),
             MinY = (int)Math.Clamp(MathF.Floor(minY), 0, h - 1),
@@ -647,9 +585,12 @@ class PreviewView : Control
                 continue;
             float inv = 1f / area;
             // Barycentric weights and their per-pixel steps.
-            float b0dx = -(s.Y2 - s.Y1) * inv, b0dy = (s.X2 - s.X1) * inv;
-            float b1dx = -(s.Y0 - s.Y2) * inv, b1dy = (s.X0 - s.X2) * inv;
-            float b2dx = -(s.Y1 - s.Y0) * inv, b2dy = (s.X1 - s.X0) * inv;
+            float b0dx = -(s.Y2 - s.Y1) * inv,
+                b0dy = (s.X2 - s.X1) * inv;
+            float b1dx = -(s.Y0 - s.Y2) * inv,
+                b1dy = (s.X0 - s.X2) * inv;
+            float b2dx = -(s.Y1 - s.Y0) * inv,
+                b2dy = (s.X1 - s.X0) * inv;
             int ya = Math.Max(s.MinY, y0),
                 yb = Math.Min(s.MaxY, y1 - 1);
             for (int y = ya; y <= yb; y++)

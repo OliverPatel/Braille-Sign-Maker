@@ -196,7 +196,6 @@ class MainWindow : Window
                         Children =
                         {
                             CreateDarkModeToggle(),
-                            CreateGridToggle(),
                             wrapText,
                             iconsRight,
                             brailleIndicators,
@@ -229,13 +228,6 @@ class MainWindow : Window
             }
         };
         return dark;
-    }
-
-    ToggleSwitch CreateGridToggle()
-    {
-        var grid = new ToggleSwitch { Content = "Show grid", IsChecked = false };
-        grid.IsCheckedChanged += (_, _) => preview.ShowGrid = grid.IsChecked == true;
-        return grid;
     }
 
     // A slider that changes the size of the text in the whole app.
