@@ -16,7 +16,7 @@ Braille Sign Maker was created with one simple goal: to make the world a more ac
 
 The project exists to make designing and producing Braille and accessibility signs easier, more affordable and more accessible to everyone.
 
-We believe that accessibility tools should be available to individuals, schools, charities, businesses, government organisations and communities without unnecessary financial barriers.
+We believe that accessibility tools should be available to individuals, schools, charities, businesses, government organisations, and communities without unnecessary financial barriers.
 
 This licence is intended to encourage collaboration, improvement and sharing while ensuring that the software and the signs produced with it are not turned into a product for profit.
 
@@ -32,7 +32,7 @@ This licence applies to the Braille Sign Maker project, including:
 - Original project documentation.
 - Original project artwork and supporting materials included in the repository.
 
-These materials are collectively referred to as the "Project".
+These materials are collectively referred to as "the Project".
 
 Third-party software, libraries, fonts, icons and other materials remain subject to their respective licences. Nothing in this licence overrides the rights of third-party copyright holders.
 
