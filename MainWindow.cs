@@ -715,7 +715,7 @@ class MainWindow : Window
         item.Kind switch
         {
             ItemKind.Text => (item.BrailleOnly ? "braille only text" : "text")
-                + (string.IsNullOrWhiteSpace(item.Text) ? ", blank" : $" says {item.Text}"),
+                + (string.IsNullOrWhiteSpace(item.Text) ? ", blank" : $"  {item.Text}"),
             ItemKind.Icon => item.Icon >= 0 && item.Icon < SignIcons.All.Length
                 ? $"{SignIcons.All[item.Icon].Label} icon"
                 : "icon",
