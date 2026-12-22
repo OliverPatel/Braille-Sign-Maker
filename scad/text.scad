@@ -8,13 +8,30 @@ function dot_x_offset(dot_number) = dot_number > 3 ? braille_dot_spacing : 0;
 function dot_position(dot_number) = [ dot_x_offset(dot_number), (2 - ((dot_number - 1) % 3)) * braille_dot_spacing ];
 
 // Dome only: flat side sits on the plate, nothing goes below it. Braille dots and indicators are both domes.
-module braille_dome(diameter) {
+//module braille_dome(diameter) {
+//    radius = diameter / 2;
+//    scale([1, 1, braille_dot_height / radius])
+//        rotate_extrude()
+//            intersection() {
+//                circle(r = radius);
+//                square([radius, radius]);
+//            }
+//}
+// Dome with a flat-topped apex so the printer doesn't have to form a sharp point.
+// flat_top_diameter controls how wide the flat is at the top.
+module braille_dome(diameter, flat_top_diameter = 0.5) {
     radius = diameter / 2;
-    scale([1, 1, braille_dot_height / radius])
+    z_scale = braille_dot_height / radius;
+
+    // Height (on the unscaled sphere) where the circle's x-width equals the flat radius
+    flat_r = flat_top_diameter / 2;
+    cut_z = sqrt(radius * radius - flat_r * flat_r);
+
+    scale([1, 1, z_scale])
         rotate_extrude()
             intersection() {
                 circle(r = radius);
-                square([radius, radius]);
+                square([radius, cut_z]);   // clips the top at cut_z instead of radius
             }
 }
 

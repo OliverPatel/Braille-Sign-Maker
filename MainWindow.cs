@@ -12,6 +12,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 
 class MainWindow : Window
 {
@@ -34,14 +35,24 @@ class MainWindow : Window
     readonly List<string> fontNames = ListFontNames();
     readonly ComboBox fontBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch,[AutomationProperties.NameProperty] = "Font family",};
     readonly Dictionary<string, TextBox> numberBoxes = new(); // by OpenSCAD variable name
-
-    // Preview and status
-    readonly TextBlock status = new()
-    {
-        Margin = new Thickness(12),
-        TextWrapping = TextWrapping.Wrap,
-    };
+    readonly TextBox status = CreateReadOnlyMessageBox("Status", new Thickness(12));
+    readonly TextBox warningText = CreateReadOnlyMessageBox("Size warning", new Thickness(12, 0, 12, 12));
     readonly PreviewView preview = new();
+    // The preview sits inside this so you can Tab to it and hear a description of the sign.
+    readonly PreviewHost previewHost = new()
+    {
+        Focusable = true,
+        TabIndex = 0,
+        BorderThickness = new Thickness(2),
+        BorderBrush = Brushes.Transparent,
+    };
+    // Invisible text used only to make the screen reader speak warnings.
+    readonly TextBlock announcer = new()
+    {
+        Height = 1,
+        Opacity = 0,
+        [AutomationProperties.LiveSettingProperty] = AutomationLiveSetting.Polite,
+    };
     readonly DispatcherTimer previewTimer = new() { Interval = TimeSpan.FromMilliseconds(800) };
     CancellationTokenSource buildCancellation;
     string noteForStatusBar; // shown once, under the sign size, after the next preview (for example a missing font)
@@ -86,6 +97,11 @@ class MainWindow : Window
         var scroll = new ScrollViewer { Width = 480, Content = CreateSideBarContent() };
         DockPanel.SetDock(scroll, Dock.Left);
         DockPanel.SetDock(status, Dock.Bottom);
+        DockPanel.SetDock(warningText, Dock.Bottom);
+        DockPanel.SetDock(announcer, Dock.Bottom);
+        previewHost.Child = preview;
+        previewHost.GotFocus += (_, _) => previewHost.BorderBrush = Brushes.DodgerBlue; // visible focus outline
+        previewHost.LostFocus += (_, _) => previewHost.BorderBrush = Brushes.Transparent;
         var side = new Border
         {
             Child = scroll,
@@ -102,7 +118,7 @@ class MainWindow : Window
         // Main pane: the default window background.
         var main = new Border
         {
-            Child = new DockPanel { Children = { status, preview } },
+            Child = new DockPanel { Children = { status, warningText, announcer, previewHost } },
             [!Border.BackgroundProperty] = new DynamicResourceExtension(
                 "SystemControlBackgroundAltHighBrush"
             ),
@@ -139,11 +155,16 @@ class MainWindow : Window
                 CreateSectionHeader("Text font", bottomMargin: 0),
                 CreateFontPanel(),
                 CreateDivider(),
-                new Expander { Header = "Dimensions", Content = CreateDimensionsPanel() },
+
+                new Expander
+                {
+                    Header = "Dimensions",
+                    [AutomationProperties.NameProperty] = "Dimensions",
+                    Content = CreateDimensionsPanel(),
+                },
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
-                    [AutomationProperties.NameProperty] = "Dimensions",
                     Spacing = 8,
                     Margin = new Thickness(0, 24, 0, 8),
                     Children = { CreateButton("Open 3MF", OpenSign), CreateButton("Export 3MF", ExportSign) },
@@ -390,7 +411,7 @@ class MainWindow : Window
             Margin = new Thickness(0, 12),
         };
 
-    static TextBlock CreateSectionHeader(string text, double bottomMargin = 4) =>
+        static TextBlock CreateSectionHeader(string text, double bottomMargin = 4) =>
         new()
         {
             Text = text,
@@ -399,8 +420,27 @@ class MainWindow : Window
             Margin = new Thickness(0, 4, 0, bottomMargin),
         };
 
+    // A message you can move to with the keyboard so a screen reader reads it. Read-only, so it can't be edited.
+    static TextBox CreateReadOnlyMessageBox(string spokenName, Thickness margin)
+    {
+        return new TextBox
+        {
+            Margin = margin,
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            BorderThickness = new Thickness(0),
+            Background = Brushes.Transparent,
+            [AutomationProperties.NameProperty] = spokenName,
+            [AutomationProperties.LiveSettingProperty] = AutomationLiveSetting.Polite,
+        };
+    }
+
     // Moves the list entry at index from to index to.
     static void MoveEntry<T>(List<T> list, int from, int to)
+
+    // Moves the list entry at index from to index to.
+    //static void MoveEntry<T>(List<T> list, int from, int to)
     {
         var entry = list[from];
         list.RemoveAt(from);
@@ -653,9 +693,35 @@ class MainWindow : Window
     // Restarts the preview delay timer.
     void SchedulePreview()
     {
+        AutomationProperties.SetName(previewHost, DescribeSign());
         previewTimer.Stop();
         previewTimer.Start();
     }
+
+    // Puts the sign into words for screen readers, row by row.
+    string DescribeSign()
+    {
+        var parts = new List<string> { "Sign preview." };
+        for (int rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+        {
+            var row = rows[rowIndex];
+            var items = row.Select((item, i) => $"item {i + 1}, {DescribeItem(item)}");
+            parts.Add($"Row {rowIndex + 1}: {(row.Count == 0 ? "empty" : string.Join("; ", items))}.");
+        }
+        return string.Join(" ", parts);
+    }
+
+    static string DescribeItem(SignItem item) =>
+        item.Kind switch
+        {
+            ItemKind.Text => (item.BrailleOnly ? "braille only text" : "text")
+                + (string.IsNullOrWhiteSpace(item.Text) ? ", blank" : $" says {item.Text}"),
+            ItemKind.Icon => item.Icon >= 0 && item.Icon < SignIcons.All.Length
+                ? $"{SignIcons.All[item.Icon].Label} icon"
+                : "icon",
+            ItemKind.Svg => $"custom icon, {Path.GetFileNameWithoutExtension(item.Text)}",
+            _ => "space",
+        };
 
     // undo and redo 
     // Serialises everything in the window into a JSON snapshot.
@@ -768,21 +834,27 @@ class MainWindow : Window
         }
     }
 
-    // Shows the size of the sign, plus a warning when it is over the size limits.
     void ShowSizeInStatus(Mesh[] meshes)
     {
         var bounds = Bounds3D.Of(meshes);
         if (bounds == null)
         {
             status.Text = "Nothing to preview.";
+            warningText.Text = "";
+            announcer.Text = "";
             return;
         }
         status.Text = $"{bounds.Value.SizeX:F1} x {bounds.Value.SizeY:F1} x {bounds.Value.SizeZ:F1} mm";
         string warning = LimitWarning(meshes);
-        if (warning != null)
+        if (warning == null)
         {
-            status.Text += "\n\u26A0 " + warning;
+            warningText.Text = "";
         }
+        else
+        {
+            warningText.Text = "Warning: " + warning;
+        }
+        announcer.Text = warningText.Text; // spoken only when the wording changes
     }
 
     // Reads a size limit from its box; infinity when blank, "inf" or not a valid number.
@@ -952,7 +1024,29 @@ class MainWindow : Window
                 },
             },
         };
+        // Start on Cancel and include the warning in its spoken name, so it is read as the dialog opens.
+        AutomationProperties.SetName(cancelButton, $"{title}. {message} Cancel");
+        AutomationProperties.SetName(yesButton, yesText);
+        cancelButton.IsCancel = true; // Escape closes the dialog
+        dialog.Opened += (_, _) => cancelButton.Focus();
         await dialog.ShowDialog(this);
         return confirmed;
+    }
+}
+
+// A border that screen readers treat as a picture, using its automation name as the description.
+class PreviewHost : Border
+{
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    class Peer : ControlAutomationPeer
+    {
+        public Peer(Control owner) : base(owner) { }
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
+
+        protected override bool IsControlElementCore() => true;
+
+        protected override bool IsContentElementCore() => true;
     }
 }
