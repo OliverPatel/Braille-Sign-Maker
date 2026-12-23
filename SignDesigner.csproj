@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
@@ -9,6 +9,6 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <PackageReference Include="Avalonia.Wayland" Version="12.2.1" />
-    <Content Include="sctd/**" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
+    <EmbeddedResource Include="bundle.zip" LogicalName="bundle.zip" />  
+ </ItemGroup>
 </Project>

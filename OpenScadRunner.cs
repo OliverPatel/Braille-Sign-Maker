@@ -1,8 +1,33 @@
 using System.Diagnostics;
+using System.IO.Compression;
 
 // Finds and runs the OpenSCAD program.
 static class OpenScadRunner
 {
+    static readonly string BaseFolder = Unpack();
+
+    // Unpacks the built-in scad and openscad folders the first time each build runs.
+    static string Unpack()
+    {
+        var assembly = typeof(OpenScadRunner).Assembly;
+        using var zip = assembly.GetManifestResourceStream("bundle.zip");
+        if (zip == null)
+            return AppContext.BaseDirectory;
+
+        string folder = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "SignDesigner",
+            assembly.ManifestModule.ModuleVersionId.ToString("N")
+        );
+        if (!Directory.Exists(folder))
+        {
+            string partial = folder + "-" + Guid.NewGuid().ToString("N");
+            ZipFile.ExtractToDirectory(zip, partial);
+            Directory.Move(partial, folder);
+        }
+        return folder;
+    }
+
     // The folder that holds the .scad files.
     public static readonly string ScadFolder = FindScadFolder();
 
@@ -53,10 +78,10 @@ static class OpenScadRunner
     }
 
     // Looks for a "scad" folder next to the program, then in each parent folder, so it also
-    // works when running from bin\Debug\net8.0 
+    // works when running from bin\Debug\net8.0
     static string FindScadFolder()
     {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        var folder = new DirectoryInfo(BaseFolder);
         while (folder != null)
         {
             string candidate = Path.Combine(folder.FullName, "scad");
@@ -66,7 +91,7 @@ static class OpenScadRunner
             }
             folder = folder.Parent;
         }
-        return Path.Combine(AppContext.BaseDirectory, "scad");
+        return Path.Combine(BaseFolder, "scad");
     }
 
     // Finds the OpenSCAD executable from OPENSCAD_PATH, PATH, Program Files or /Applications.
@@ -76,6 +101,12 @@ static class OpenScadRunner
         if (File.Exists(fromEnvironment))
         {
             return fromEnvironment;
+        }
+        foreach (string name in new[] { "openscad.com", "openscad.exe" })
+        {
+            string bundled = Path.Combine(BaseFolder, "openscad", name);
+            if (File.Exists(bundled))
+                return bundled;
         }
 
         var folders = (Environment.GetEnvironmentVariable("PATH") + "")
