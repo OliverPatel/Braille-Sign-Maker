@@ -7,7 +7,9 @@ function dot_x_offset(dot_number) = dot_number > 3 ? braille_dot_spacing : 0;
 
 function dot_position(dot_number) = [ dot_x_offset(dot_number), (2 - ((dot_number - 1) % 3)) * braille_dot_spacing ];
 
-// Dome only: flat side sits on the plate, nothing goes below it. Braille dots and indicators are both domes.
+// Below are 2 modules for the braille domes. The top one gives the mesh of a perfect dome, but some 3D printers will struggle getting infinitely small and make it very sharp. So this is where the second module comes in, it creates the mesh of a perfect dome then cuts a little off the top so whent he 3D printer adds the sharp bit a perfect dome is made.
+
+// Dome: flat side sits on the plate, nothing goes below it. Braille dots and indicators are both perfect domes.
 //module braille_dome(diameter) {
 //    radius = diameter / 2;
 //    scale([1, 1, braille_dot_height / radius])
@@ -17,6 +19,7 @@ function dot_position(dot_number) = [ dot_x_offset(dot_number), (2 - ((dot_numbe
 //                square([radius, radius]);
 //            }
 //}
+
 // Dome with a flat-topped apex so the printer doesn't have to form a sharp point.
 // flat_top_diameter controls how wide the flat is at the top.
 module braille_dome(diameter, flat_top_diameter = 0.5) {
