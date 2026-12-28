@@ -10,9 +10,7 @@
             "item_gap": "8",
             "padding": "10",
             "row_gap": "8",
-            "text_braille_gap": "8",
-            "text_font": "wickliffe sans:style=Medium",
-            "text_size": "8"
+            "text_braille_gap": "8"
         }
     }
 }

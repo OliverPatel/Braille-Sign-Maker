@@ -83,8 +83,10 @@ static class NumberFields
 
 static class SignFonts
 {
-    public const string DefaultName = "wickliffe sans";
-    const string DefaultStyle = "Medium";
+    // public const string DefaultName = "wickliffe sans";
+    // const string DefaultStyle = "Medium";
+    public const string DefaultName = "Liberation Sans";
+    const string DefaultStyle = "Bold";
 
     // The font name OpenSCAD needs. The default font is always the Medium style.
     public static string ToOpenScadFont(string fontName)
