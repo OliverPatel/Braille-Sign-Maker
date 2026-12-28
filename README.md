@@ -29,7 +29,8 @@ The app looks for OpenSCAD in the `OPENSCAD_PATH` environment variable, then you
 
 ## Download
 
-- .exe
+- **[Download for Windows (64-bit)](https://github.com/OliverPatel/Braille-Sign-Maker/releases/latest/download/SignDesigner.exe)**
+
 - appimage
 
 ## Run from source
