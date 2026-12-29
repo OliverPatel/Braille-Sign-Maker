@@ -153,7 +153,7 @@ class SignBuilder
         var (texts, rowDefinitions) = DescribeRows(design.Rows);
         AddDefine(defines, "texts", ToJson(texts));
         AddDefine(defines, "row_definitions", ToJson(rowDefinitions));
-        AddDefine(defines, "text_font", ToJson(SignFonts.ToOpenScadFont(design.FontName)));
+        AddDefine(defines, "text_font", ToJson(SignFonts.ToOpenScadFont(design.FontName, design.FontWeightName)));
         AddDefine(defines, "row_align", ToJson(design.RowAlignment));
         AddDefine(defines, "wrap_text", design.WrapText ? "true" : "false");
         AddDefine(defines, "icons_right", design.IconsRight ? "true" : "false");

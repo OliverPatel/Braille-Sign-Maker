@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -11,8 +13,6 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
-using Avalonia.Automation;
-using Avalonia.Automation.Peers;
 
 class MainWindow : Window
 {
@@ -21,7 +21,10 @@ class MainWindow : Window
     // The rows of the sign. A new sign starts with one row that says "Hello".
     readonly List<List<SignItem>> rows = new()
     {
-        new() { new SignItem { Kind = ItemKind.Text, Text = "Hello" } },
+        new()
+        {
+            new SignItem { Kind = ItemKind.Text, Text = "Hello" },
+        },
     };
     readonly SignBuilder signBuilder = new();
 
@@ -31,13 +34,31 @@ class MainWindow : Window
     readonly ToggleSwitch iconsRight = new() { Content = "Icons on right edge" };
     readonly ToggleSwitch brailleIndicators = new() { Content = "Braille indicators" };
     readonly ToggleSwitch brailleAtBottom = new() { Content = "Lump braille at bottom" };
-    readonly ComboBox alignment = new() { ItemsSource = AlignmentOptions, SelectedIndex = 0,[AutomationProperties.NameProperty] = "Row alignment", };
+    readonly ComboBox alignment = new()
+    {
+        ItemsSource = AlignmentOptions,
+        SelectedIndex = 0,
+        [AutomationProperties.NameProperty] = "Row alignment",
+    };
     readonly List<string> fontNames = ListFontNames();
-    readonly ComboBox fontBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch,[AutomationProperties.NameProperty] = "Font family",};
+    readonly ComboBox fontBox = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        [AutomationProperties.NameProperty] = "Font family",
+    };
+    readonly ComboBox weightBox = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        [AutomationProperties.NameProperty] = "Font weight",
+    };
     readonly Dictionary<string, TextBox> numberBoxes = new(); // by OpenSCAD variable name
     readonly TextBox status = CreateReadOnlyMessageBox("Status", new Thickness(12));
-    readonly TextBox warningText = CreateReadOnlyMessageBox("Size warning", new Thickness(12, 0, 12, 12));
+    readonly TextBox warningText = CreateReadOnlyMessageBox(
+        "Size warning",
+        new Thickness(12, 0, 12, 12)
+    );
     readonly PreviewView preview = new();
+
     // The preview sits inside this so you can Tab to it and hear a description of the sign.
     readonly PreviewHost previewHost = new()
     {
@@ -46,6 +67,7 @@ class MainWindow : Window
         BorderThickness = new Thickness(2),
         BorderBrush = Brushes.Transparent,
     };
+
     // Invisible text used only to make the screen reader speak warnings.
     readonly TextBlock announcer = new()
     {
@@ -75,8 +97,19 @@ class MainWindow : Window
         alignment.SelectionChanged += (_, _) => SchedulePreview();
         fontBox.ItemsSource = fontNames;
         fontBox.SelectedIndex = 0;
-        fontBox.SelectionChanged += (_, _) => SchedulePreview();
-
+        void ShowWeights()
+        {
+            string font = SelectedFontName();
+            weightBox.ItemsSource = SignFonts.WeightsFor(font);
+            weightBox.SelectedItem = SignFonts.DefaultWeightFor(font);
+        }
+        ShowWeights();
+        fontBox.SelectionChanged += (_, _) =>
+        {
+            ShowWeights();
+            SchedulePreview();
+        };
+        weightBox.SelectionChanged += (_, _) => SchedulePreview();
         AddUndoRedoShortcuts();
         Content = CreateLayout();
         previewTimer.Tick += (_, _) =>
@@ -90,7 +123,7 @@ class MainWindow : Window
         SchedulePreview();
     }
 
-    // window layout 
+    // window layout
     // The side bar on the left and the preview with its status bar on the right.
     Control CreateLayout()
     {
@@ -155,7 +188,6 @@ class MainWindow : Window
                 CreateSectionHeader("Text font", bottomMargin: 0),
                 CreateFontPanel(),
                 CreateDivider(),
-
                 new Expander
                 {
                     Header = "Dimensions",
@@ -167,7 +199,11 @@ class MainWindow : Window
                     Orientation = Orientation.Horizontal,
                     Spacing = 8,
                     Margin = new Thickness(0, 24, 0, 8),
-                    Children = { CreateButton("Open 3MF", OpenSign), CreateButton("Export 3MF", ExportSign) },
+                    Children =
+                    {
+                        CreateButton("Open 3MF", OpenSign),
+                        CreateButton("Export 3MF", ExportSign),
+                    },
                 },
             },
         };
@@ -183,8 +219,16 @@ class MainWindow : Window
             Margin = new Thickness(0, 0, 0, 12),
             Children =
             {
-                CreateButton("\u21B6 Undo", () => RestoreSnapshot(undoStack, redoStack), spokenName: "Undo"),
-                CreateButton("\u21B7 Redo", () => RestoreSnapshot(redoStack, undoStack), spokenName: "Redo"),
+                CreateButton(
+                    "\u21B6 Undo",
+                    () => RestoreSnapshot(undoStack, redoStack),
+                    spokenName: "Undo"
+                ),
+                CreateButton(
+                    "\u21B7 Redo",
+                    () => RestoreSnapshot(redoStack, undoStack),
+                    spokenName: "Redo"
+                ),
                 new Expander
                 {
                     Header = "Settings",
@@ -308,7 +352,13 @@ class MainWindow : Window
         {
             Spacing = 8,
             Margin = new Thickness(0, 8, 0, 0),
-            Children = { new TextBlock { Text = "Font family" }, fontBox },
+            Children =
+            {
+                new TextBlock { Text = "Font family" },
+                fontBox,
+                new TextBlock { Text = "Font weight" },
+                weightBox,
+            },
         };
     }
 
@@ -323,7 +373,9 @@ class MainWindow : Window
                     .Current.SystemFonts.Select(font => font.Name)
                     .Where(name => !string.IsNullOrWhiteSpace(name))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Where(name => !name.Equals(SignFonts.DefaultName, StringComparison.OrdinalIgnoreCase))
+                    .Where(name =>
+                        !name.Equals(SignFonts.DefaultName, StringComparison.OrdinalIgnoreCase)
+                    )
                     .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             );
         }
@@ -360,16 +412,21 @@ class MainWindow : Window
         );
     }
 
-    // small control helpers 
+    // small control helpers
     // Makes a button that runs an action when clicked.
-    static Button CreateButton(string text, Action click, Thickness? margin = null, string spokenName = null)
+    static Button CreateButton(
+        string text,
+        Action click,
+        Thickness? margin = null,
+        string spokenName = null
+    )
     {
         var button = new Button { Content = text };
         if (margin != null)
         {
             button.Margin = margin.Value;
         }
-        if(spokenName != null)
+        if (spokenName != null)
         {
             AutomationProperties.SetName(button, spokenName);
         }
@@ -403,7 +460,7 @@ class MainWindow : Window
             Margin = new Thickness(0, 12),
         };
 
-        static TextBlock CreateSectionHeader(string text, double bottomMargin = 4) =>
+    static TextBlock CreateSectionHeader(string text, double bottomMargin = 4) =>
         new()
         {
             Text = text,
@@ -430,7 +487,6 @@ class MainWindow : Window
 
     // Moves the list entry at index from to index to.
     static void MoveEntry<T>(List<T> list, int from, int to)
-
     // Moves the list entry at index from to index to.
     //static void MoveEntry<T>(List<T> list, int from, int to)
     {
@@ -470,7 +526,7 @@ class MainWindow : Window
         return handle;
     }
 
-    // row editor 
+    // row editor
     // Rebuilds the row editor controls from the rows.
     void RenderRows()
     {
@@ -495,25 +551,22 @@ class MainWindow : Window
         {
             Children =
             {
-                CreateDeleteButton(() =>
+                CreateDeleteButton(
+                    () =>
+                    {
+                        if (rows.Count > 1)
+                        {
+                            rows.RemoveAt(rowIndex);
+                            RowsChanged();
+                        }
+                    },
+                    $"Delete row {rowIndex + 1}"
+                ),
+                CreateDragHandle(rowsPanel, rowIndex, (from, to) =>
                 {
-                    if (rows.Count > 1)
-                    {
-                        rows.RemoveAt(rowIndex);
-                        RowsChanged();
-                    }
-                },
-                $"Delete row {rowIndex + 1}"
-                ),
-                CreateDragHandle(
-                    rowsPanel,
-                    rowIndex,
-                    (from, to) =>
-                    {
-                        MoveEntry(rows, from, to);
-                        RowsChanged();
-                    }
-                ),
+                    MoveEntry(rows, from, to);
+                    RowsChanged();
+                }),
                 new TextBlock
                 {
                     Text = $"Row {rowIndex + 1}",
@@ -537,20 +590,18 @@ class MainWindow : Window
         {
             Children =
             {
-                CreateDragHandle(
-                    itemsPanel,
-                    itemIndex,
-                    (from, to) =>
-                    {
-                        MoveEntry(row, from, to);
-                        RowsChanged();
-                    }
-                ),
-                CreateDeleteButton(() =>
+                CreateDragHandle(itemsPanel, itemIndex, (from, to) =>
                 {
-                    row.Remove(item);
+                    MoveEntry(row, from, to);
                     RowsChanged();
-                }, $"Delete item {itemIndex + 1} in row {rows.IndexOf(row) + 1}"
+                }),
+                CreateDeleteButton(
+                    () =>
+                    {
+                        row.Remove(item);
+                        RowsChanged();
+                    },
+                    $"Delete item {itemIndex + 1} in row {rows.IndexOf(row) + 1}"
                 ),
                 CreateItemEditor(item),
             },
@@ -633,38 +684,43 @@ class MainWindow : Window
         {
             int chosenIcon = iconIndex;
             iconMenu.Items.Add(
-                CreateMenuItem(
-                    SignIcons.All[iconIndex].Label,
-                    () => AddItem(new SignItem { Kind = ItemKind.Icon, Icon = chosenIcon })
+                CreateMenuItem(SignIcons.All[iconIndex].Label, () =>
+                    AddItem(new SignItem { Kind = ItemKind.Icon, Icon = chosenIcon })
                 )
             );
         }
-        iconMenu.Items.Add(
-            CreateMenuItem(
-                "Custom SVG...",
-                async () =>
-                {
-                    var files = await StorageProvider.OpenFilePickerAsync(
-                        new FilePickerOpenOptions
+        iconMenu.Items.Add(CreateMenuItem("Custom SVG...", async () =>
+            {
+                var files = await StorageProvider.OpenFilePickerAsync(
+                    new FilePickerOpenOptions
+                    {
+                        FileTypeFilter = new[]
                         {
-                            FileTypeFilter = new[]
-                            {
-                                new FilePickerFileType("SVG") { Patterns = new[] { "*.svg" } },
-                            },
+                            new FilePickerFileType("SVG") { Patterns = new[] { "*.svg" } },
+                        },
+                    }
+                );
+                if (files.Count > 0 && files[0].TryGetLocalPath() is string svgPath)
+                {
+                    AddItem(
+                        new SignItem
+                        {
+                            Kind = ItemKind.Svg,
+                            Text = svgPath,
+                            SvgContent = File.ReadAllText(svgPath),
                         }
                     );
-                    if (files.Count > 0 && files[0].TryGetLocalPath() is string svgPath)
-                    {
-                        AddItem(new SignItem { Kind = ItemKind.Svg, Text = svgPath, SvgContent = File.ReadAllText(svgPath) });
-                    }
                 }
-            )
-        );
+            }));
 
         var menu = new MenuFlyout();
-        menu.Items.Add(CreateMenuItem("Text", () => AddItem(new SignItem { Kind = ItemKind.Text })));
+        menu.Items.Add(
+            CreateMenuItem("Text", () => AddItem(new SignItem { Kind = ItemKind.Text }))
+        );
         menu.Items.Add(iconMenu);
-        menu.Items.Add(CreateMenuItem("Space", () => AddItem(new SignItem { Kind = ItemKind.Space })));
+        menu.Items.Add(
+            CreateMenuItem("Space", () => AddItem(new SignItem { Kind = ItemKind.Space }))
+        );
         var addItemButton = new Button
         {
             Content = "+ Add item",
@@ -698,7 +754,9 @@ class MainWindow : Window
         {
             var row = rows[rowIndex];
             var items = row.Select((item, i) => $"item {i + 1}, {DescribeItem(item)}");
-            parts.Add($"Row {rowIndex + 1}: {(row.Count == 0 ? "empty" : string.Join("; ", items))}.");
+            parts.Add(
+                $"Row {rowIndex + 1}: {(row.Count == 0 ? "empty" : string.Join("; ", items))}."
+            );
         }
         return string.Join(" ", parts);
     }
@@ -715,7 +773,7 @@ class MainWindow : Window
             _ => "space",
         };
 
-    // undo and redo 
+    // undo and redo
     // Serialises everything in the window into a JSON snapshot.
     string TakeSnapshot() => JsonSerializer.Serialize(CreateDesign(), AppJson.Options);
 
@@ -771,15 +829,21 @@ class MainWindow : Window
         else
         {
             fontBox.SelectedItem = SignFonts.DefaultName;
-            note = $"The font \"{design.FontName}\" is not installed, so {SignFonts.DefaultName} is being used.";
+            note =
+                $"The font \"{design.FontName}\" is not installed, so {SignFonts.DefaultName} is being used.";
+        }
+        if (design.FontWeightName != null && note == null)
+        {
+            weightBox.SelectedItem = design.FontWeightName;
         }
         RowsChanged();
         return note;
     }
 
-    // building, previewing and exporting 
+    // building, previewing and exporting
 
     string SelectedFontName() => fontBox.SelectedItem as string ?? SignFonts.DefaultName;
+    string SelectedWeight() => weightBox.SelectedItem as string;
 
     // Reads everything the sign depends on from the window. The rows are copied, so later edits do not change it.
     SignDesign CreateDesign() =>
@@ -791,7 +855,11 @@ class MainWindow : Window
             iconsRight.IsChecked == true,
             brailleIndicators.IsChecked == true,
             brailleAtBottom.IsChecked == true,
-            NumberFields.All.ToDictionary(field => field.ScadName, field => numberBoxes[field.ScadName].Text + "")
+            NumberFields.All.ToDictionary(
+                field => field.ScadName,
+                field => numberBoxes[field.ScadName].Text + ""
+            ),
+            SelectedWeight()
         );
 
     // Rebuilds the OpenSCAD meshes and redraws the preview, cancelling any build still running.
@@ -836,7 +904,8 @@ class MainWindow : Window
             announcer.Text = "";
             return;
         }
-        status.Text = $"{bounds.Value.SizeX:F1} x {bounds.Value.SizeY:F1} x {bounds.Value.SizeZ:F1} mm";
+        status.Text =
+            $"{bounds.Value.SizeX:F1} x {bounds.Value.SizeY:F1} x {bounds.Value.SizeZ:F1} mm";
         string warning = LimitWarning(meshes);
         if (warning == null)
         {
@@ -853,7 +922,15 @@ class MainWindow : Window
     double ReadLimit(string fieldName)
     {
         string text = numberBoxes[fieldName].Text;
-        if (!NumberFields.IsUnlimited(text) && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double limit))
+        if (
+            !NumberFields.IsUnlimited(text)
+            && double.TryParse(
+                text,
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double limit
+            )
+        )
         {
             return limit;
         }
@@ -960,7 +1037,10 @@ class MainWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(
             new FilePickerOpenOptions
             {
-                FileTypeFilter = new[] { new FilePickerFileType("3MF") { Patterns = new[] { "*.3mf" } } },
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("3MF") { Patterns = new[] { "*.3mf" } },
+                },
             }
         );
         if (files.Count == 0)
@@ -1033,9 +1113,11 @@ class PreviewHost : Border
 
     class Peer : ControlAutomationPeer
     {
-        public Peer(Control owner) : base(owner) { }
+        public Peer(Control owner)
+            : base(owner) { }
 
-        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
+        protected override AutomationControlType GetAutomationControlTypeCore() =>
+            AutomationControlType.Image;
 
         protected override bool IsControlElementCore() => true;
 

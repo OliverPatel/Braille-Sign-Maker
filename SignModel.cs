@@ -46,7 +46,13 @@ static class SignIcons
 }
 
 // A number box in the Dimensions panel. ScadName is the OpenSCAD variable it sets (must match the .scad file).
-record NumberField(string ScadName, string Label, string DefaultText, double MinValue, bool IsSizeLimit = false);
+record NumberField(
+    string ScadName,
+    string Label,
+    string DefaultText,
+    double MinValue,
+    bool IsSizeLimit = false
+);
 
 static class NumberFields
 {
@@ -88,15 +94,17 @@ static class SignFonts
     public const string DefaultName = "Liberation Sans";
     const string DefaultStyle = "Bold";
 
-    // The font name OpenSCAD needs. The default font is always the Medium style.
-    public static string ToOpenScadFont(string fontName)
-    {
-        if (fontName == DefaultName)
-        {
-            return $"{fontName}:style={DefaultStyle}";
-        }
-        return fontName;
-    }
+
+    public static string[] WeightsFor(string fontName) =>
+        fontName == DefaultName
+            ? new[] { "Regular", "Bold" }
+            : new[] { "Light", "Regular", "Medium", "SemiBold", "Bold" };
+
+    public static string DefaultWeightFor(string fontName) =>
+        fontName == DefaultName ? DefaultStyle : "Regular";
+
+    public static string ToOpenScadFont(string fontName, string weight) =>
+        $"{fontName}:style={weight ?? DefaultWeightFor(fontName)}";
 }
 
 // Everything the person has set up in the window. This is what the sign builder works from,
@@ -109,7 +117,8 @@ record SignDesign(
     bool IconsRight,
     bool BrailleIndicators,
     bool BrailleAtBottom,
-    Dictionary<string, string> NumberTexts // the text typed in each number box, by OpenSCAD variable name
+    Dictionary<string, string> NumberTexts, // the text typed in each number box, by OpenSCAD variable name
+    string FontWeightName = null
 );
 
 // What is stored in the 3MF file. The version number is used to upgrade old files to the current format.
