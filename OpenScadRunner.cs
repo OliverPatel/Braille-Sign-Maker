@@ -4,15 +4,27 @@ using System.IO.Compression;
 // Finds and runs the OpenSCAD program.
 static class OpenScadRunner
 {
+    // Where the bundled scad and openscad folders are. Must be declared before the two fields below.
     static readonly string BaseFolder = Unpack();
 
-    // Unpacks the built-in scad and openscad folders the first time each build runs.
+    // The folder that holds the .scad files.
+    public static readonly string ScadFolder = FindScadFolder();
+
+    // Null when OpenSCAD could not be found.
+    public static readonly string ExecutablePath = FindExecutable();
+
+    // Windows: unpacks the built-in scad and openscad folders the first time each build runs.
+    // Mac: uses the Resources folder inside the .app.
+    // Otherwise: uses the program's own folder.
     static string Unpack()
     {
         var assembly = typeof(OpenScadRunner).Assembly;
         using var zip = assembly.GetManifestResourceStream("bundle.zip");
         if (zip == null)
-            return AppContext.BaseDirectory;
+        {
+            string resources = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources"));
+            return Directory.Exists(resources) ? resources : AppContext.BaseDirectory;
+        }
 
         string folder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -27,12 +39,6 @@ static class OpenScadRunner
         }
         return folder;
     }
-
-    // The folder that holds the .scad files.
-    public static readonly string ScadFolder = FindScadFolder();
-
-    // Null when OpenSCAD could not be found.
-    public static readonly string ExecutablePath = FindExecutable();
 
     // Runs OpenSCAD with the given arguments and returns its exit code and output.
     public static async Task<(int ExitCode, string Output)> RunAsync(
@@ -77,7 +83,7 @@ static class OpenScadRunner
         return (process.ExitCode, await standardError + await standardOutput);
     }
 
-    // Looks for a "scad" folder next to the program, then in each parent folder, so it also
+    // Looks for a "scad" folder in the base folder, then in each parent folder, so it also
     // works when running from bin\Debug\net8.0
     static string FindScadFolder()
     {
@@ -94,7 +100,8 @@ static class OpenScadRunner
         return Path.Combine(BaseFolder, "scad");
     }
 
-    // Finds the OpenSCAD executable from OPENSCAD_PATH, PATH, Program Files or /Applications.
+    // Finds the OpenSCAD executable: OPENSCAD_PATH, then the bundled copy, then PATH,
+    // Program Files or /Applications.
     static string FindExecutable()
     {
         string fromEnvironment = Environment.GetEnvironmentVariable("OPENSCAD_PATH");
@@ -102,11 +109,13 @@ static class OpenScadRunner
         {
             return fromEnvironment;
         }
-        foreach (string name in new[] { "openscad.com", "openscad.exe" })
+        foreach (string name in new[] { "openscad.com", "openscad.exe", "OpenSCAD.app/Contents/MacOS/OpenSCAD" })
         {
             string bundled = Path.Combine(BaseFolder, "openscad", name);
             if (File.Exists(bundled))
+            {
                 return bundled;
+            }
         }
 
         var folders = (Environment.GetEnvironmentVariable("PATH") + "")
