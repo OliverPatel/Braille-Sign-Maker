@@ -13,3 +13,5 @@ bundle.zip
 
 dist/
 OpenSCAD.app/
+
+build-linux.sh

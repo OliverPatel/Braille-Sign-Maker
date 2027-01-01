@@ -58,6 +58,7 @@ static class OpenScadRunner
             startInfo.ArgumentList.Add(argument);
         }
         startInfo.Environment["OPENSCADPATH"] = ScadFolder;
+        startInfo.Environment.Remove("APPDIR");
         string fontFolder = Path.Combine(ScadFolder, "fonts");
         if (Directory.Exists(fontFolder))
         {
@@ -109,7 +110,7 @@ static class OpenScadRunner
         {
             return fromEnvironment;
         }
-        foreach (string name in new[] { "openscad.com", "openscad.exe", "OpenSCAD.app/Contents/MacOS/OpenSCAD" })
+        foreach (string name in new[] { "openscad.com", "openscad.exe", "OpenSCAD.app/Contents/MacOS/OpenSCAD", "AppRun" })
         {
             string bundled = Path.Combine(BaseFolder, "openscad", name);
             if (File.Exists(bundled))
