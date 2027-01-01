@@ -1,17 +1,15 @@
 printables/
-
 svg/
 
 bin/
 obj/
-
-openscad/
-
 single/
-
+dist/
+AppDir/
+squashfs-root/
 bundle.zip
 
-dist/
+openscad/
 OpenSCAD.app/
-
-build-linux.sh
+*.AppImage
+dotnet-install.sh

@@ -31,12 +31,18 @@ The app looks for OpenSCAD in the `OPENSCAD_PATH` environment variable, then you
 
 - **[Download for Windows (64-bit)](https://github.com/OliverPatel/Braille-Sign-Maker/releases/latest/download/SignDesigner.exe)**
 
-- appimage
 - **[Mac (Apple Silicon: M1 or newer)](https://github.com/OliverPatel/Braille-Sign-Maker/releases/latest/download/BrailleSignMaker-mac-osx-arm64.zip)**
+
+- **[Linux (x86_64 AppImage)](https://github.com/OliverPatel/Braille-Sign-Maker/releases/latest/download/BrailleSignMaker-x86_64.AppImage)**
+
+**On Windows:** the first launch takes a little longer, and Windows may warn you because the app isn't code-signed.
 
 **On a Mac:** unzip the download and drag **Braille Sign Maker** into Applications. The app isn't notarised, so macOS will block it the first time. Open **System Settings → Privacy & Security** and choose **Open Anyway**.
 
-**On Windows:** the first launch takes a little longer, and Windows may warn you because the app isn't code-signed.
+**Linux:** allow the file to run, then open it:
+
+    chmod +x BrailleSignMaker-x86_64.AppImage
+    ./BrailleSignMaker-x86_64.AppImage
 
 ## Run from source
 
