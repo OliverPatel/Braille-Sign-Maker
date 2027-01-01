@@ -10,3 +10,6 @@ openscad/
 single/
 
 bundle.zip
+
+dist/
+OpenSCAD.app/
