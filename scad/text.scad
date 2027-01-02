@@ -79,7 +79,7 @@ function estimate_text_width(content) =
 
 braille_height = 2 * braille_dot_spacing + braille_dot_diameter;
 
-// ---- text wrap (only does anything when W is smaller than the text; W = 1e9 means no limit) ----
+// text wrap (only does anything when W is smaller than the text; W = 1e9 means no limit)
 wrapped_line_spacing = text_size * 1.3;   // distance between wrapped text lines
 function split_words(source, index = 0, word_start = 0, results = []) =
     let(results_with_word = index > word_start ? concat(results, [substring(source, word_start, index - word_start)]) : results)
@@ -101,7 +101,7 @@ function wrap_into_lines(content, max_width, line_width) =
 function wrap_lines(content, max_width) = wrap_into_lines(content, max_width, function(line_text) estimate_text_width(line_text));
 function widest_wrapped_line(content, max_width) = max([for (line_text = wrap_lines(content, max_width)) estimate_text_width(line_text)]);
 
-// ---- braille wrap (same rule as the text) ----
+// Braille wrap (same rule as the text)
 braille_line_spacing = max(10, braille_height + braille_dot_spacing);   // distance between wrapped braille lines
 function braille_width(content) = len(braille_cells(content)) * braille_cell_spacing;
 function wrap_braille_lines(content, max_width) = wrap_into_lines(content, max_width, function(line_text) braille_width(line_text));

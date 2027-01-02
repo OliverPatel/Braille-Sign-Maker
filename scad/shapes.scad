@@ -1,7 +1,7 @@
-sign_size = 80; //sign width/height mm
+sign_size = 80;     //sign width/height mm
 base_thickness = 3; //thickness mm
-icon_height  = 0.6;    // raised icon height mm
-icon_size = 0.68; // icon scale inside the sign (0-1)
+icon_height  = 0.6; // raised icon height mm
+icon_size = 0.68;   // icon scale inside the sign (0-1)
 
 
 module rounded_line(start_point, end_point, width) { hull() { translate(start_point) circle(d=width); translate(end_point) circle(d=width); } }

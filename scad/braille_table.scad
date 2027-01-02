@@ -44,7 +44,7 @@ PUNCTUATION_CELLS = [
   [[3,6]],          // -
   [[3]],            // '
   [[5],[1,2,6]],    // (
-  [[5],[3,4,5]],  // )
+  [[5],[3,4,5]],    // )
   [[4,5,6],[3,6]],  // _
   [[2,5,6]]         // .
 ];
@@ -71,7 +71,7 @@ function char_before(string, position) =
     else " "
   ][0];
 
-// ---- Capitals (UEB section 8) ----
+// Capitals Following UBE
 // One capital letter: capital sign before it.
 // Two or more capital letters in a row: capitals word indicator (two capital signs) before them,
 //   and a capitals terminator if a lowercase letter follows straight after.

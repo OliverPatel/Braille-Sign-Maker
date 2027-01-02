@@ -14,7 +14,7 @@ module woman() {
         }
     }
     rounded_rectangle(-10,5,-2,42,3); // left leg
-    rounded_rectangle(2,5,10,42,3); //right leg
+    rounded_rectangle(2,5,10,42,3);   //right leg
 }
 if(standalone){
     scale([sign_size/100,sign_size/100,1]) {

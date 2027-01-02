@@ -469,7 +469,7 @@ class MainWindow : Window
             Margin = new Thickness(0, 4, 0, bottomMargin),
         };
 
-    // A message you can move to with the keyboard so a screen reader reads it. Read-only, so it can't be edited.
+    // A message you can move to with the keyboard so a screen reader reads it. Read only, so it can't be edited.
     static TextBox CreateReadOnlyMessageBox(string spokenName, Thickness margin)
     {
         return new TextBox

@@ -9,6 +9,5 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <PackageReference Include="Avalonia.Wayland" Version="12.2.1" />
-    <EmbeddedResource Include="bundle.zip" LogicalName="bundle.zip" />  
- </ItemGroup>
+    <EmbeddedResource Include="bundle.zip" LogicalName="bundle.zip" Condition="Exists('bundle.zip') And '$(RuntimeIdentifier)' == 'win-x64'" /> </ItemGroup>
 </Project>

@@ -7,7 +7,7 @@ standalone = false; //for sign to be able to call mens and womens
 module unisex() {
     translate([-30,0]) man();
     translate([ 30,0]) woman();
-    rounded_rectangle(-1.5,5,1.5,95,1.5);   // divider
+    rounded_rectangle(-1.5,5,1.5,95,1.5);// divider
 }
 
 if (unisex_standalone){
